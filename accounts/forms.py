@@ -159,3 +159,5 @@ class ProductForm(forms.ModelForm):
         if price is None or price <= 0:
             raise forms.ValidationError("Price must be greater than ₱0.00 (BR-04).")
         return price
+
+        
