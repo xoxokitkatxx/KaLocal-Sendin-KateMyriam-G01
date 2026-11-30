@@ -1,3 +1,4 @@
+import profile
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import login, logout
 from django.contrib.auth.forms import AuthenticationForm
@@ -5,6 +6,8 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from .models import UserProfile, Location, Product
 from .forms import KaLocalRegistrationForm, UserProfileUpdateForm, ProductForm
+from django.db import transaction
+from django.views.decorators.http import require_POST
 
 def _get_or_create_user_profile(user):
     """Helper to safely fetch or create a profile (e.g., for superusers)."""
@@ -31,7 +34,7 @@ def dashboard_view(request):
     profile = _get_or_create_user_profile(request.user)
 
     if profile.role == UserProfile.ROLE_VENDOR:
-        products = Product.objects.filter(vendor=profile)
+        products = Product.objects.filter(vendor=profile).select_related('vendor', 'vendor__location')
         return render(request, 'accounts/vendor_dashboard.html', {
             'profile': profile,
             'products': products,
@@ -54,7 +57,6 @@ def dashboard_view(request):
         'selected_location': selected_location,
         'products': products,
     })
-
 
 def register_view(request):
     if request.user.is_authenticated:
@@ -99,6 +101,7 @@ def login_view(request):
     return render(request, 'accounts/login.html', {'form': form})
 
 
+@require_POST
 def logout_view(request):
     logout(request)
     messages.info(request, "You have been logged out.")
@@ -132,6 +135,7 @@ def profile_view(request):
 
 
 @login_required
+@require_POST
 def delete_account_view(request):
     if request.method == 'POST':
         user = request.user
@@ -154,9 +158,10 @@ def product_create_view(request):
         # request.FILES is required for image uploads
         form = ProductForm(request.POST, request.FILES)
         if form.is_valid():
-            product = form.save(commit=False)
-            product.vendor = profile  # Link product to the logged-in vendor
-            product.save()
+            with transaction.atomic():
+                product = form.save(commit=False)
+                product.vendor = profile  # Link product to the logged-in vendor
+                product.save()
             messages.success(request, f"'{product.name}' was successfully added to your catalog!")
             return redirect('vendor_dashboard')
     else:
@@ -182,7 +187,8 @@ def product_update_view(request, pk):
         # Pass 'instance=product' to update the existing record instead of creating a new one
         form = ProductForm(request.POST, request.FILES, instance=product)
         if form.is_valid():
-            form.save()
+            with transaction.atomic():
+                form.save()
             messages.success(request, f"'{product.name}' was successfully updated!")
             return redirect('vendor_dashboard')
     else:
@@ -207,7 +213,8 @@ def product_delete_view(request, pk):
 
     if request.method == 'POST':
         product_name = product.name
-        product.delete()
+        with transaction.atomic():
+            product.delete()
         messages.success(request, f"'{product_name}' has been removed from your catalog.")
         return redirect('vendor_dashboard')
 
