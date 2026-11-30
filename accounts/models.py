@@ -2,6 +2,8 @@ import django
 from django.db import models
 from django.contrib.auth.models import User
 from django.db.models import Q
+from decimal import Decimal
+from django.core.validators import MinValueValidator
 
 
 def make_check_constraint(q_obj, name):
@@ -82,7 +84,11 @@ class Product(models.Model):
     )
     name = models.CharField(max_length=200)
     description = models.TextField(blank=True, null=True)
-    price = models.DecimalField(max_digits=10, decimal_places=2)
+    price = models.DecimalField(
+            max_digits=10,
+            decimal_places=2,
+            validators=[MinValueValidator(Decimal('0.01'))]
+        )
     category = models.CharField(max_length=20, choices=CATEGORY_CHOICES, default='OTHER')
     image = models.ImageField(upload_to='product_images/', blank=True, null=True) # <-- ADD THIS LINE
     is_active = models.BooleanField(default=True)
@@ -91,6 +97,12 @@ class Product(models.Model):
     class Meta:
         db_table = 'products'
         ordering = ['-created_at']
+        constraints = [
+            make_check_constraint(
+                Q(price__gt=0),
+                name='check_product_price_positive'
+            )
+        ]
 
     def __str__(self):
         return f"{self.name} - {self.vendor.full_name}"
