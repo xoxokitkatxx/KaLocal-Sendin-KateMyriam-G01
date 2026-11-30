@@ -1,0 +1,14 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Page Not Found | KaLocal{% endblock %}
+{% block content %}
+<div class="row justify-content-center my-5">
+    <div class="col-md-6">
+        <div class="kl-card kl-card-yellow p-5 text-center">
+            <h1 class="font-lobster text-kl-red display-3 mb-2">404</h1>
+            <h3 class="fw-bolder text-kl-blue mb-3">Page or Product Not Found</h3>
+            <p class="fw-semibold mb-4">The page or product listing you are looking for does not exist or is no longer available.</p>
+            <a href="{% url 'home' %}" class="btn-kl btn-kl-blue text-decoration-none">Return to Dashboard</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
