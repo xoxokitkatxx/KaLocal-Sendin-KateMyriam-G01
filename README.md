@@ -102,7 +102,7 @@ python manage.py seed_data
 
 ### 7. Run the Development Server
 
-Start the Django local server:
+To run the Django test suite (covering dashboards, validation, role-based access control, and Product Catalog CRUD hardening):
 
 ```bash
 python manage.py runserver
