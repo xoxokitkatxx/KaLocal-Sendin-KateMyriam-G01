@@ -106,3 +106,21 @@ class Product(models.Model):
 
     def __str__(self):
         return f"{self.name} - {self.vendor.full_name}"
+
+class CommunityPost(models.Model):
+    post_id = models.AutoField(primary_key=True)
+    author = models.ForeignKey(
+        UserProfile,
+        on_delete=models.CASCADE,
+        db_column='user_id',
+        related_name='community_posts',
+    )
+    content = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'community_posts'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"Post #{self.post_id} by {self.author.full_name}"
