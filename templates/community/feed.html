@@ -1,0 +1,65 @@
+{% extends 'base_app.html' %}
+{% load kalocal_tags %}
+{% block title %}Community Feed | KaLocal{% endblock %}
+{% block app_grid_class %}{% endblock %}
+
+{% block sidebar %}
+<aside class="kl-side" aria-label="Community feed filters">
+  <div class="kl-side-section">
+    <h1 style="font-size:34px">Community Feed</h1>
+    <p style="margin:6px 0 0;font-size:14px">
+      Public requests and market updates from <strong>{{ profile.location.barangay_name }}</strong>
+    </p>
+  </div>
+  <div class="kl-side-section">
+    <h3>Show</h3>
+    <a href="?filter=all" class="kl-cat is-active">All Posts</a>
+    <a href="?filter=my_barangay" class="kl-cat">My Barangay</a>
+    <a href="?filter=vendors" class="kl-cat">Vendors</a>
+  </div>
+  <div class="kl-side-section">
+    <h3>Barangay</h3>
+    <label for="feed-barangay">Feed location</label>
+    <select id="feed-barangay" name="location" class="kl-input">
+      <option value="{{ profile.location.pk }}">{{ profile.location.barangay_name }}, {{ profile.location.city }}</option>
+      <option value="all">All Cebu City barangays</option>
+    </select>
+  </div>
+</aside>
+{% endblock %}
+
+{% block content %}
+<section class="kl-card">
+  <div class="kl-row" style="align-items:flex-start;flex-wrap:nowrap">
+    <span class="kl-avatar" aria-hidden="true">{{ profile.full_name|initial }}</span>
+    <div style="flex:1">
+      <label for="post-content" style="margin-top:0">What&rsquo;s on your mind, {{ profile.full_name|first_name }}?</label>
+      <textarea id="post-content" class="kl-input" rows="3" placeholder="Share a request, thought, or market update with your barangay..."></textarea>
+      <div style="display:flex;justify-content:flex-end;margin-top:12px">
+        <button type="button" class="kl-btn kl-btn--red kl-btn--sm">Post</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+{% for post in sample_posts %}
+<article class="kl-card kl-post">
+  <div class="kl-row" style="margin-bottom:12px">
+    <span class="kl-avatar" style="background:{% if post.role == 'VENDOR' %}var(--red){% else %}var(--blue){% endif %}" aria-hidden="true">{{ post.author|initial }}</span>
+    <div>
+      <div class="kl-row" style="gap:8px">
+        <strong>{{ post.author }}</strong>
+        <span class="kl-tag{% if post.role == 'VENDOR' %} kl-tag--red{% endif %}">{% if post.role == 'VENDOR' %}Vendor{% else %}Consumer{% endif %}</span>
+        <span class="kl-tag kl-tag--note">Sample data</span>
+      </div>
+      <div style="font-size:13px;opacity:.75">{{ post.barangay }} &middot; {{ post.time_ago }}</div>
+    </div>
+  </div>
+  <p style="font-size:17px;margin:0 0 16px">{{ post.content }}</p>
+  <div class="kl-row">
+    <a href="{% url 'chat:inbox' %}" class="kl-btn kl-btn--sm">Message</a>
+    <button type="button" class="kl-btn kl-btn--sm">Save</button>
+  </div>
+</article>
+{% endfor %}
+{% endblock %}

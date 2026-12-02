@@ -1,0 +1,41 @@
+{% extends 'base_app.html' %}
+{% block title %}Top Vendors | KaLocal{% endblock %}
+
+{% block content %}
+<section class="kl-card kl-pagehead">
+  <div>
+    <div class="kl-row" style="gap:10px">
+      <h1>Top Vendors</h1>
+      <span class="kl-tag kl-tag--note">Sample data</span>
+    </div>
+    <p style="margin:4px 0 0">
+      Most active vendors in <strong>{{ profile.location.barangay_name }}</strong>, ranked by active product listings
+    </p>
+  </div>
+  <a href="{% url 'dashboard' %}" class="kl-btn kl-btn--yellow kl-btn--sm">Switch Barangay</a>
+</section>
+
+{% for v in rankings %}
+<article class="kl-card kl-rank">
+  <span class="kl-rank-badge" style="background:{{ v.bg }};color:{{ v.fg }}" aria-label="Rank {{ v.rank }}">{{ v.rank }}</span>
+
+  <div style="flex:1;min-width:220px">
+    <div style="font-weight:800;font-size:19px">{{ v.name }}</div>
+    <div style="font-size:13px;opacity:.75">{{ v.category }} &middot; {{ v.barangay }}</div>
+    <div class="kl-bar-track" aria-hidden="true">
+      <div class="kl-bar-fill" style="width:{{ v.pct }}%;background:{{ v.bg }}"></div>
+    </div>
+  </div>
+
+  <div style="text-align:center;min-width:96px">
+    <div style="font:400 32px Lobster,cursive;color:var(--red);line-height:1">{{ v.count }}</div>
+    <div style="font-size:13px;opacity:.75">active listings</div>
+  </div>
+
+  <div class="kl-row">
+    <a href="{% url 'dashboard' %}" class="kl-btn kl-btn--blue kl-btn--sm">View Store</a>
+    <a href="{% url 'chat:inbox' %}" class="kl-btn kl-btn--sm">Message</a>
+  </div>
+</article>
+{% endfor %}
+{% endblock %}

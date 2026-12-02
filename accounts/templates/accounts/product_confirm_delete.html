@@ -1,23 +1,16 @@
-{% extends 'accounts/base.html' %}
-
+{% extends 'base_app.html' %}
 {% block title %}Delete Product | KaLocal{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center my-5">
-    <div class="col-md-6">
-        <div class="kl-card kl-card-red p-4 p-md-5 text-center">
-            <h2 class="font-lobster text-kl-red mb-3">Remove Product?</h2>
-            
-            <p class="fs-5 mb-4">
-                Are you sure you want to permanently delete <strong>"{{ product.name }}"</strong> from your catalog? This action cannot be undone.
-            </p>
-            
-            <form method="post" class="d-flex justify-content-center gap-3">
-                {% csrf_token %}
-                <a href="{% url 'vendor_dashboard' %}" class="btn-kl btn-kl-outline text-decoration-none">Cancel</a>
-                <button type="submit" class="btn-kl btn-kl-red">Yes, Remove It</button>
-            </form>
-        </div>
-    </div>
-</div>
+<section class="kl-card" style="max-width:540px;margin:28px auto;text-align:center">
+  <h1 style="font-size:36px;color:var(--red);margin-bottom:12px">Remove Product?</h1>
+  <p style="margin:0 0 24px;font-size:17px">
+    Are you sure you want to permanently delete <strong>"{{ product.name }}"</strong> from your catalog? This action cannot be undone.
+  </p>
+  <form method="post" class="kl-row" style="justify-content:center">
+    {% csrf_token %}
+    <a href="{% url 'vendor_dashboard' %}" class="kl-btn">Cancel</a>
+    <button type="submit" class="kl-btn kl-btn--red">Yes, Remove It</button>
+  </form>
+</section>
 {% endblock %}
