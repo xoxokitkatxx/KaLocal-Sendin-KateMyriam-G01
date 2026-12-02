@@ -35,3 +35,29 @@
   {% endfor %}
 </section>
 {% endblock %}
+
+{% block extra_js %}
+<script>
+(function(){
+  const btn = document.getElementById('kl-live-loc-btn');
+  const status = document.getElementById('kl-live-loc-status');
+  if (!btn || !status) return;
+  btn.addEventListener('click', function(){
+    if (!navigator.geolocation) {
+      status.textContent = 'Geolocation is not supported by your browser.';
+      return;
+    }
+    status.textContent = 'Checking your approximate location once...';
+    navigator.geolocation.getCurrentPosition(
+      function() {
+        status.textContent = 'Location detected once. Showing your registered Cebu City barangay.';
+      },
+      function() {
+        status.textContent = 'Location permission denied. Select your barangay manually above.';
+      },
+      { enableHighAccuracy: false, timeout: 5000 }
+    );
+  });
+})();
+</script>
+{% endblock %}
