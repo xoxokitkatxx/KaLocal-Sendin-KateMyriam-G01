@@ -1,0 +1,115 @@
+{% extends 'base_app.html' %}
+{% load kalocal_tags %}
+{% block title %}Community Feed | KaLocal{% endblock %}
+{% block app_grid_class %}{% endblock %}
+
+{% block sidebar %}
+<aside class="kl-side" aria-label="Community feed filters">
+  <div class="kl-side-section">
+    <h1 style="font-size:34px">Community Feed</h1>
+    <p style="margin:6px 0 0;font-size:14px">
+      Public requests and market updates from
+      <strong>{% if selected_location %}{{ selected_location.barangay_name }}{% else %}{{ profile.location.barangay_name }}{% endif %}</strong>
+    </p>
+  </div>
+
+  <div class="kl-side-section">
+    <h3>Show</h3>
+    <a href="{% url 'community:feed' %}?filter=all"
+       class="kl-cat{% if active_filter == 'all' and not selected_location %} is-active{% endif %}">All Posts</a>
+    <a href="{% url 'community:feed' %}?filter=my_barangay"
+       class="kl-cat{% if active_filter == 'my_barangay' %} is-active{% endif %}">My Barangay</a>
+    <a href="{% url 'community:feed' %}?filter=vendors"
+       class="kl-cat{% if active_filter == 'vendors' %} is-active{% endif %}">Vendors</a>
+  </div>
+
+  <div class="kl-side-section">
+    <h3>Barangay</h3>
+    <form method="get" action="{% url 'community:feed' %}">
+      <label for="feed-barangay">Feed location</label>
+      <select id="feed-barangay" name="location" class="kl-input" onchange="this.form.submit()">
+        <option value="all"{% if not selected_location %} selected{% endif %}>All Cebu City barangays</option>
+        <option value="{{ profile.location.pk }}"{% if selected_location and selected_location.pk == profile.location.pk %} selected{% endif %}>
+          {{ profile.location.barangay_name }}, {{ profile.location.city }}
+        </option>
+        {% for brgy in barangays %}
+          {% if brgy.pk != profile.location.pk %}
+            <option value="{{ brgy.pk }}"{% if selected_location and selected_location.pk == brgy.pk %} selected{% endif %}>
+              {{ brgy.barangay_name }}, {{ brgy.city }}
+            </option>
+          {% endif %}
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+</aside>
+{% endblock %}
+
+{% block content %}
+<section class="kl-card">
+  <form method="post" action="{% url 'community:feed' %}" novalidate>
+    {% csrf_token %}
+    <div class="kl-row" style="align-items:flex-start;flex-wrap:nowrap">
+      <span class="kl-avatar" style="background:{% if profile.role == 'VENDOR' %}var(--red){% else %}var(--blue){% endif %}" aria-hidden="true">
+        {{ profile.full_name|initial }}
+      </span>
+      <div style="flex:1">
+        <label for="{{ form.content.id_for_label }}" style="margin-top:0">
+          What&rsquo;s on your mind, {{ profile.full_name|first_name }}?
+        </label>
+        {{ form.content }}
+        {% if form.content.errors %}
+          <div style="color:#B01C26;font-size:13px;font-weight:800;margin-top:6px">
+            {{ form.content.errors.0 }}
+          </div>
+        {% endif %}
+        <div style="display:flex;justify-content:flex-end;margin-top:12px">
+          <button type="submit" class="kl-btn kl-btn--red kl-btn--sm">Post</button>
+        </div>
+      </div>
+    </div>
+  </form>
+</section>
+
+{% for post in posts %}
+<article class="kl-card kl-post">
+  <div class="kl-row" style="justify-content:space-between;margin-bottom:12px">
+    <div class="kl-row">
+      <span class="kl-avatar" style="background:{% if post.author.role == 'VENDOR' %}var(--red){% else %}var(--blue){% endif %}" aria-hidden="true">
+        {{ post.author.full_name|initial }}
+      </span>
+      <div>
+        <div class="kl-row" style="gap:8px">
+          <strong>{{ post.author.full_name }}</strong>
+          <span class="kl-tag{% if post.author.role == 'VENDOR' %} kl-tag--red{% endif %}">
+            {% if post.author.role == 'VENDOR' %}Vendor{% else %}Consumer{% endif %}
+          </span>
+        </div>
+        <div style="font-size:13px;opacity:.75">
+          {{ post.author.location.barangay_name }} &middot; {{ post.created_at|timesince }} ago
+        </div>
+      </div>
+    </div>
+
+    {% if post.author_id == profile.pk %}
+      <div class="kl-row" style="gap:8px">
+        <a href="{% url 'community:post_update' post.pk %}" class="kl-btn kl-btn--sm">Edit</a>
+        <a href="{% url 'community:post_delete' post.pk %}" class="kl-btn kl-btn--danger kl-btn--sm">Delete</a>
+      </div>
+    {% endif %}
+  </div>
+
+  <p style="font-size:17px;margin:0 0 16px;white-space:pre-line">{{ post.content }}</p>
+
+  <div class="kl-row">
+    <a href="{% url 'chat:inbox' %}" class="kl-btn kl-btn--sm">Message</a>
+    <button type="button" class="kl-btn kl-btn--sm">Save</button>
+  </div>
+</article>
+{% empty %}
+<section class="kl-card kl-post" style="text-align:center">
+  <h2 style="font-size:28px;margin-bottom:8px">No community posts yet</h2>
+  <p style="margin:0;font-weight:700">Be the first to share a request or market update in your barangay!</p>
+</section>
+{% endfor %}
+{% endblock %}

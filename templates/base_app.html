@@ -1,0 +1,27 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}KaLocal{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lobster&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/kalocal.css' %}">
+</head>
+<body>
+  <div class="kl-strip" aria-hidden="true"></div>
+  {% include 'includes/_topbar.html' %}
+
+  <div class="kl-app {% block app_grid_class %}kl-app--full{% endblock %}">
+    {% block sidebar %}{% endblock %}
+    <main class="kl-main">
+      {% include 'includes/_flash.html' %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,127 @@
+{% load kalocal_tags %}
+<aside class="kl-side" aria-label="Filters and navigation">
+  <style>
+    button.kl-cat{width:100%;text-align:left;border:0;background:transparent;cursor:pointer;font:inherit}
+    button.kl-cat:hover{background:var(--sun-tint)}
+    button.kl-cat.is-active{background:var(--blue);color:#fff}
+    button.kl-cat.is-active:hover{background:var(--blue-dark)}
+  </style>
+
+  <!-- 1. User Card -->
+  <div class="kl-side-section">
+    <div class="kl-row" style="flex-wrap:nowrap">
+      <span class="kl-avatar" style="width:52px;height:52px;font-size:20px" aria-hidden="true">
+        {{ profile.full_name|initial }}
+      </span>
+      <div style="min-width:0">
+        <div style="font-weight:800;font-size:19px;line-height:1.2">{{ profile.full_name }}</div>
+        <div style="font-size:13px;opacity:.75;margin:2px 0 6px">@{{ request.user.username }}</div>
+        {% if profile.role == 'VENDOR' %}
+          <span class="kl-tag kl-tag--red">Local Vendor</span>
+        {% else %}
+          <span class="kl-tag">Consumer</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Vendors Only: My Store -->
+  {% if profile.role == 'VENDOR' %}
+  <div class="kl-side-section">
+    <h3>My Store</h3>
+    <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+      <a href="{% url 'product_create' %}" class="kl-btn kl-btn--red kl-btn--block kl-btn--sm">+ Add Product</a>
+      <a href="#my-listings" class="kl-btn kl-btn--block kl-btn--sm">My Listings ({{ total_products_count|default:products|length }})</a>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- 3-6. GET Filter Form -->
+  <form id="kl-filter-form" method="get" action="{% url 'dashboard' %}">
+    <div class="kl-side-section">
+      <h3>Search</h3>
+      <label for="kl-search">Products or stores</label>
+      <input type="text" id="kl-search" name="q" class="kl-input"
+             value="{{ request.GET.q|default:'' }}"
+             placeholder="Search local food, stores...">
+    </div>
+
+    <div class="kl-side-section">
+      <h3>Location</h3>
+      <label for="kl-barangay">Barangay</label>
+      <select id="kl-barangay" name="location" class="kl-input" onchange="this.form.submit()">
+        <option value="{{ profile.location.pk }}"{% if selected_location and selected_location.pk == profile.location.pk %} selected{% endif %}>
+          {{ profile.location.barangay_name }}, {{ profile.location.city }}
+        </option>
+        <option value="all"{% if request.GET.location == 'all' %} selected{% endif %}>
+          All Cebu City barangays
+        </option>
+        {% for brgy in barangays %}
+          {% if brgy.pk != profile.location.pk %}
+            <option value="{{ brgy.pk }}"{% if selected_location and selected_location.pk == brgy.pk %} selected{% endif %}>
+              {{ brgy.barangay_name }}, {{ brgy.city }}
+            </option>
+          {% endif %}
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="kl-side-section">
+      <h3>Live Location</h3>
+      <button type="button" id="kl-live-loc-btn" class="kl-btn kl-btn--yellow kl-btn--block kl-btn--sm" style="margin-top:8px">
+        Use my live location
+      </button>
+      <label for="kl-within">Within</label>
+      <select id="kl-within" name="within" class="kl-input" onchange="this.form.submit()">
+        <option value="2"{% if request.GET.within == '2' or not request.GET.within %} selected{% endif %}>2 km</option>
+        <option value="1"{% if request.GET.within == '1' %} selected{% endif %}>1 km</option>
+        <option value="5"{% if request.GET.within == '5' %} selected{% endif %}>5 km</option>
+      </select>
+      <p id="kl-live-loc-status" style="font-size:12px;margin:8px 0 0;opacity:.75;line-height:1.4">
+        Approximate, device location used once. Not tracked.
+      </p>
+    </div>
+
+    <div class="kl-side-section">
+      <h3>Filters</h3>
+      <input type="hidden" name="category" id="kl-category-input" value="{{ request.GET.category|default:'' }}">
+      <nav aria-label="Product categories" style="margin-bottom:10px">
+        <button type="submit" onclick="document.getElementById('kl-category-input').value=''"
+                class="kl-cat{% if not request.GET.category %} is-active{% endif %}">All Categories</button>
+        <button type="submit" onclick="document.getElementById('kl-category-input').value='FOOD'"
+                class="kl-cat{% if request.GET.category == 'FOOD' %} is-active{% endif %}">Cooked Food &amp; Delicacies</button>
+        <button type="submit" onclick="document.getElementById('kl-category-input').value='PRODUCE'"
+                class="kl-cat{% if request.GET.category == 'PRODUCE' %} is-active{% endif %}">Fresh Produce</button>
+        <button type="submit" onclick="document.getElementById('kl-category-input').value='GROCERY'"
+                class="kl-cat{% if request.GET.category == 'GROCERY' %} is-active{% endif %}">Sari-Sari &amp; Groceries</button>
+        <button type="submit" onclick="document.getElementById('kl-category-input').value='SERVICES'"
+                class="kl-cat{% if request.GET.category == 'SERVICES' %} is-active{% endif %}">Home Services</button>
+      </nav>
+
+      <span style="display:block;font-weight:800;font-size:13px;margin:10px 0 4px">Price (&#8369;)</span>
+      <div class="kl-grid-2" style="gap:8px">
+        <input type="number" name="min_price" class="kl-input" placeholder="Min" min="0" step="0.01"
+               aria-label="Minimum price" value="{{ request.GET.min_price|default:'' }}">
+        <input type="number" name="max_price" class="kl-input" placeholder="Max" min="0" step="0.01"
+               aria-label="Maximum price" value="{{ request.GET.max_price|default:'' }}">
+      </div>
+
+      <label for="kl-harvest">Made / harvested</label>
+      <select id="kl-harvest" name="freshness" class="kl-input" onchange="this.form.submit()">
+        <option value=""{% if not request.GET.freshness %} selected{% endif %}>Any time</option>
+        <option value="today"{% if request.GET.freshness == 'today' %} selected{% endif %}>Today</option>
+        <option value="3days"{% if request.GET.freshness == '3days' %} selected{% endif %}>Last 3 days</option>
+      </select>
+
+      <input type="hidden" name="active_only" value="0">
+      <label style="display:flex;align-items:center;gap:8px;margin:12px 0;font-weight:700;cursor:pointer">
+        <input type="checkbox" name="active_only" value="1" onchange="this.form.submit()"
+               {% if profile.role == 'VENDOR' %}{% if request.GET.active_only == '1' %} checked{% endif %}{% else %}{% if request.GET.active_only != '0' %} checked{% endif %}{% endif %}>
+        <span>Active listings only</span>
+      </label>
+
+      <button type="submit" class="kl-btn kl-btn--red kl-btn--block kl-btn--sm">Apply Filters</button>
+      <a href="{% url 'dashboard' %}" class="kl-btn kl-btn--block kl-btn--sm" style="margin-top:8px">Reset Filters</a>
+    </div>
+  </form>
+</aside>

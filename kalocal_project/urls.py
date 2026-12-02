@@ -1,12 +1,34 @@
 from django.contrib import admin
 from django.urls import path, include
 from django.views.generic import RedirectView
-from django.conf import settings             # <-- This import fixes the error
+from django.conf import settings
 from django.conf.urls.static import static
+from accounts import views as account_views
+
+community_patterns = (
+    [
+        path('', account_views.community_feed_view, name='feed'),
+        path('edit/<int:pk>/', account_views.community_post_update_view, name='post_update'),
+        path('delete/<int:pk>/', account_views.community_post_delete_view, name='post_delete'),
+    ],
+    'community',
+)
+
+chat_patterns = (
+    [path('', account_views.chat_inbox_view, name='inbox')],
+    'chat',
+)
+vendors_patterns = (
+    [path('top/', account_views.top_vendors_view, name='top')],
+    'vendors',
+)
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('accounts/', include('accounts.urls')),
+    path('community/', include(community_patterns)),
+    path('chat/', include(chat_patterns)),
+    path('vendors/', include(vendors_patterns)),
     path('', RedirectView.as_view(pattern_name='dashboard', permanent=False)),
 ]
 

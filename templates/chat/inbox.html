@@ -1,0 +1,53 @@
+{% extends 'base_app.html' %}
+{% load kalocal_tags %}
+{% block title %}Chatbox | KaLocal{% endblock %}
+
+{% block content %}
+<section class="kl-card kl-pagehead">
+  <div>
+    <h1>Chatbox</h1>
+    <p style="margin:4px 0 0">Private messages with local vendors and buyers</p>
+  </div>
+  <span class="kl-tag kl-tag--note">Sample data</span>
+</section>
+
+<section class="kl-card kl-chat">
+  <div style="border-right:1px solid var(--line)">
+    {% for c in conversations %}
+      <div class="kl-chat-item{% if c.active %} is-active{% endif %}">
+        <span class="kl-avatar" style="background:var(--blue)" aria-hidden="true">{{ c.name|initial }}</span>
+        <div style="min-width:0">
+          <div style="font-weight:800;font-size:15px">{{ c.name }}</div>
+          <div style="font-size:13px;opacity:.75">{{ c.preview }}</div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+
+  <div style="display:flex;flex-direction:column;justify-content:space-between">
+    <div style="padding:16px 20px;border-bottom:1px solid var(--line)">
+      <div style="font-weight:800;font-size:17px">Nanay Maria&rsquo;s Lutong Bahay</div>
+      <div style="font-size:13px;opacity:.75">Vendor &middot; {{ profile.location.barangay_name }}</div>
+    </div>
+
+    <div style="padding:20px;display:flex;flex-direction:column;gap:12px;flex:1">
+      {% for msg in thread %}
+        <div style="display:flex;justify-content:{% if msg.mine %}flex-end{% else %}flex-start{% endif %}">
+          <div class="kl-bubble{% if msg.mine %} kl-bubble--me{% endif %}">{{ msg.text }}</div>
+        </div>
+      {% endfor %}
+    </div>
+
+    <form method="post" action="" style="padding:14px 20px;border-top:1px solid var(--line);display:flex;gap:10px" onsubmit="return false;">
+      {% csrf_token %}
+      <label for="chat-msg" style="position:absolute;width:1px;height:1px;overflow:hidden">Type a message</label>
+      <input type="text" id="chat-msg" class="kl-input" placeholder="Type a message...">
+      <button type="submit" class="kl-btn kl-btn--red kl-btn--sm">Send</button>
+    </form>
+  </div>
+</section>
+
+<p style="font-size:13px;opacity:.75;margin-top:10px">
+  Prototype note: simulated vendors do not send automatic replies.
+</p>
+{% endblock %}
