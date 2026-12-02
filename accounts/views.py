@@ -1,4 +1,3 @@
-import profile
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import login, logout
 from django.contrib.auth.forms import AuthenticationForm
@@ -96,7 +95,7 @@ def login_view(request):
         form = AuthenticationForm()
 
     for field in form.fields.values():
-        field.widget.attrs['class'] = 'form-control'
+        field.widget.attrs['class'] = 'kl-input'
 
     return render(request, 'accounts/login.html', {'form': form})
 

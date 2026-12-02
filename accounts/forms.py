@@ -11,12 +11,12 @@ class KaLocalRegistrationForm(UserCreationForm):
     full_name = forms.CharField(
         max_length=150,
         required=True,
-        widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'e.g., Juan Dela Cruz'})
+        widget=forms.TextInput(attrs={'class': 'kl-input', 'placeholder': 'e.g., Juan Dela Cruz'})
     )
     email = forms.EmailField(
         max_length=150,
         required=True,
-        widget=forms.EmailInput(attrs={'class': 'form-control', 'placeholder': 'name@example.com'})
+        widget=forms.EmailInput(attrs={'class': 'kl-input', 'placeholder': 'name@example.com'})
     )
     role = forms.ChoiceField(
         choices=UserProfile.ROLE_CHOICES,
@@ -28,17 +28,17 @@ class KaLocalRegistrationForm(UserCreationForm):
         queryset=Location.objects.all(),
         required=True,
         empty_label="Select your Barangay in Cebu City",
-        widget=forms.Select(attrs={'class': 'form-select'})
+        widget=forms.Select(attrs={'class': 'kl-input'})
     )
     contact_number = forms.CharField(
         max_length=20,
         required=False,
-        widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'e.g., 09171234567 (Optional)'})
+        widget=forms.TextInput(attrs={'class': 'kl-input', 'placeholder': 'e.g., 09171234567 (Optional)'})
     )
     bio = forms.CharField(
         required=False,
         widget=forms.Textarea(attrs={
-            'class': 'form-control',
+            'class': 'kl-input',
             'rows': 3,
             'placeholder': 'Tell your barangay about yourself or your store... (Optional)'
         })
@@ -51,15 +51,15 @@ class KaLocalRegistrationForm(UserCreationForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['username'].widget.attrs.update({
-            'class': 'form-control',
+            'class': 'kl-input',
             'placeholder': 'Choose a unique username'
         })
         self.fields['password1'].widget.attrs.update({
-            'class': 'form-control',
+            'class': 'kl-input',
             'placeholder': 'Enter a strong password'
         })
         self.fields['password2'].widget.attrs.update({
-            'class': 'form-control',
+            'class': 'kl-input',
             'placeholder': 'Confirm your password'
         })
 
@@ -91,18 +91,18 @@ class UserProfileUpdateForm(forms.ModelForm):
     username = forms.CharField(
         max_length=150,
         required=True,
-        widget=forms.TextInput(attrs={'class': 'form-control'})
+        widget=forms.TextInput(attrs={'class': 'kl-input'})
     )
 
     class Meta:
         model = UserProfile
         fields = ['full_name', 'email', 'location', 'contact_number', 'bio']
         widgets = {
-            'full_name': forms.TextInput(attrs={'class': 'form-control'}),
-            'email': forms.EmailInput(attrs={'class': 'form-control'}),
-            'location': forms.Select(attrs={'class': 'form-select'}),
-            'contact_number': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'e.g., 09171234567'}),
-            'bio': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
+            'full_name': forms.TextInput(attrs={'class': 'kl-input'}),
+            'email': forms.EmailInput(attrs={'class': 'kl-input'}),
+            'location': forms.Select(attrs={'class': 'kl-input'}),
+            'contact_number': forms.TextInput(attrs={'class': 'kl-input', 'placeholder': 'e.g., 09171234567'}),
+            'bio': forms.Textarea(attrs={'class': 'kl-input', 'rows': 3}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -140,12 +140,12 @@ class ProductForm(forms.ModelForm):
         model = Product
         fields = ['name', 'description', 'price', 'category', 'image', 'is_active']
         widgets = {
-            'name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'e.g., Fresh Ripe Mangoes (1kg)'}),
-            'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Describe your product...'}),
-            'price': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01', 'placeholder': '0.00'}),
-            'category': forms.Select(attrs={'class': 'form-select'}),
-            'image': forms.ClearableFileInput(attrs={'class': 'form-control'}),
-            'is_active': forms.CheckboxInput(attrs={'class': 'form-check-input mt-2'}),
+            'name': forms.TextInput(attrs={'class': 'kl-input', 'placeholder': 'e.g., Fresh Ripe Mangoes (1kg)'}),
+            'description': forms.Textarea(attrs={'class': 'kl-input', 'rows': 3, 'placeholder': 'Describe your product...'}),
+            'price': forms.NumberInput(attrs={'class': 'kl-input', 'step': '0.01', 'placeholder': '0.00'}),
+            'category': forms.Select(attrs={'class': 'kl-input'}),
+            'image': forms.ClearableFileInput(attrs={'class': 'kl-input'}),
+            'is_active': forms.CheckboxInput(attrs={}),
         }
 
     def clean_name(self):

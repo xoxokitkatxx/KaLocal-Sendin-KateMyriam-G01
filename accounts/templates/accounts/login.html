@@ -1,68 +1,51 @@
-{% extends 'accounts/base.html' %}
-
+{% extends 'base_public.html' %}
 {% block title %}Login | KaLocal{% endblock %}
 
 {% block content %}
-<div class="row g-4 align-items-stretch justify-content-center my-2">
-    <!-- Left Blue Hero Panel -->
-    <div class="col-lg-6 d-flex">
-        <div class="kl-hero-panel p-4 p-md-5 d-flex flex-column justify-content-center w-100">
-            <!-- Filipino Sun SVG Icon -->
-            <div class="mb-3">
-                <svg width="84" height="84" viewBox="0 0 84 84" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <circle cx="42" cy="42" r="18" fill="#F9C80E" stroke="#0B2A6F" stroke-width="3"/>
-                    <line x1="42" y1="6" x2="42" y2="16" stroke="#F28C0F" stroke-width="5" stroke-linecap="round"/>
-                    <line x1="42" y1="68" x2="42" y2="78" stroke="#F28C0F" stroke-width="5" stroke-linecap="round"/>
-                    <line x1="6" y1="42" x2="16" y2="42" stroke="#F28C0F" stroke-width="5" stroke-linecap="round"/>
-                    <line x1="68" y1="42" x2="78" y2="42" stroke="#F28C0F" stroke-width="5" stroke-linecap="round"/>
-                    <line x1="16.5" y1="16.5" x2="23.5" y2="23.5" stroke="#F28C0F" stroke-width="5" stroke-linecap="round"/>
-                    <line x1="60.5" y1="60.5" x2="67.5" y2="67.5" stroke="#F28C0F" stroke-width="5" stroke-linecap="round"/>
-                    <line x1="67.5" y1="16.5" x2="60.5" y2="23.5" stroke="#F28C0F" stroke-width="5" stroke-linecap="round"/>
-                    <line x1="23.5" y1="60.5" x2="16.5" y2="67.5" stroke="#F28C0F" stroke-width="5" stroke-linecap="round"/>
-                </svg>
-            </div>
-            <h1 class="font-lobster text-kl-yellow display-4 mb-3">Maayong Adlaw!</h1>
-            <p class="fs-5 mb-0 fw-semibold">
-                Discover fresh goods and trusted sari-sari stores right in your own barangay in Cebu City.
-            </p>
+<div class="kl-container" style="padding:48px 24px">
+  {% include 'includes/_flash.html' %}
+
+  <div class="kl-grid-2" style="grid-template-columns:1.1fr 1fr;align-items:stretch">
+    <section style="background:var(--blue);border-radius:20px;box-shadow:var(--shadow);padding:44px;color:#fff;display:flex;flex-direction:column;justify-content:center;gap:16px">
+      <svg width="120" height="120" viewBox="0 0 40 40" aria-hidden="true">
+        <path d="M20 2v6M20 32v6M2 20h6M32 20h6M7 7l4 4M29 29l4 4M33 7l-4 4M11 29l-4 4" stroke="#F28C0F" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="20" cy="20" r="8" fill="#F9C80E" stroke="#0B2A6F" stroke-width="2"/>
+      </svg>
+      <h1 style="color:var(--yellow);font-size:56px;line-height:1.05">Maayong Adlaw!</h1>
+      <p style="font-size:19px;margin:0;line-height:1.5">
+        Discover fresh goods and trusted sari-sari stores right in your own barangay in Cebu City.
+      </p>
+    </section>
+
+    <section class="kl-card" style="display:flex;flex-direction:column;justify-content:center">
+      <h2 style="font-size:40px;margin-bottom:8px">Welcome Back</h2>
+
+      <form method="post" novalidate>
+        {% csrf_token %}
+
+        <label for="id_username">Username</label>
+        <input type="text" name="username" id="id_username" class="kl-input"
+               placeholder="Your username" value="{{ form.username.value|default:'' }}" required autofocus>
+        {% if form.username.errors %}
+          <div style="color:#B01C26;font-size:13px;font-weight:800;margin-top:4px">{{ form.username.errors.0 }}</div>
+        {% endif %}
+
+        <label for="id_password">Password</label>
+        <input type="password" name="password" id="id_password" class="kl-input"
+               placeholder="Your password" required>
+        {% if form.password.errors %}
+          <div style="color:#B01C26;font-size:13px;font-weight:800;margin-top:4px">{{ form.password.errors.0 }}</div>
+        {% endif %}
+
+        <div style="margin-top:22px">
+          <button type="submit" class="kl-btn kl-btn--red kl-btn--block">Log In</button>
         </div>
-    </div>
 
-    <!-- Right White Login Card -->
-    <div class="col-lg-6 d-flex">
-        <div class="kl-card kl-card-yellow p-4 p-md-5 w-100 d-flex flex-column justify-content-center">
-            <h2 class="font-lobster text-kl-blue display-6 mb-4">Welcome Back</h2>
-
-            <form method="post" novalidate>
-                {% csrf_token %}
-
-                <div class="mb-3">
-                    <label for="id_username" class="form-label">Username</label>
-                    <input type="text" name="username" id="id_username" class="form-control"
-                           placeholder="Your username" value="{{ form.username.value|default:'' }}" required autofocus>
-                    {% if form.username.errors %}
-                        <div class="text-danger small fw-bold mt-1">{{ form.username.errors.0 }}</div>
-                    {% endif %}
-                </div>
-
-                <div class="mb-4">
-                    <label for="id_password" class="form-label">Password</label>
-                    <input type="password" name="password" id="id_password" class="form-control"
-                           placeholder="Your password" required>
-                    {% if form.password.errors %}
-                        <div class="text-danger small fw-bold mt-1">{{ form.password.errors.0 }}</div>
-                    {% endif %}
-                </div>
-
-                <div class="d-grid mb-3">
-                    <button type="submit" class="btn-kl btn-kl-red fs-5">Log In</button>
-                </div>
-
-                <p class="text-center mb-0 fw-bold">
-                    New to KaLocal? <a href="{% url 'register' %}" class="text-kl-blue fw-bolder">Create an account</a>
-                </p>
-            </form>
-        </div>
-    </div>
+        <p style="text-align:center;margin:18px 0 0;font-weight:700">
+          New to KaLocal? <a href="{% url 'register' %}" class="kl-link">Create an account</a>
+        </p>
+      </form>
+    </section>
+  </div>
 </div>
 {% endblock %}
