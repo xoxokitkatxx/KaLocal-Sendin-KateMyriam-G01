@@ -1,0 +1,17 @@
+{% extends 'base_app.html' %}
+{% block title %}Delete Post | KaLocal{% endblock %}
+
+{% block content %}
+<section class="kl-card" style="max-width:540px;margin:28px auto;text-align:center">
+  <h1 style="font-size:34px;color:var(--red);margin-bottom:12px">Delete Post?</h1>
+  <p style="margin:0 0 18px;font-size:16px">Are you sure you want to permanently delete this post?</p>
+  <blockquote style="background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px;margin:0 0 22px;text-align:left">
+    {{ post.content }}
+  </blockquote>
+  <form method="post" class="kl-row" style="justify-content:center">
+    {% csrf_token %}
+    <a href="{% url 'community:feed' %}" class="kl-btn">Cancel</a>
+    <button type="submit" class="kl-btn kl-btn--red">Yes, Delete Post</button>
+  </form>
+</section>
+{% endblock %}

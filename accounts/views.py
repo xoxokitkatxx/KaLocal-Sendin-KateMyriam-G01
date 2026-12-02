@@ -6,8 +6,8 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.utils import timezone
-from .models import UserProfile, Location, Product
-from .forms import KaLocalRegistrationForm, UserProfileUpdateForm, ProductForm
+from .models import UserProfile, Location, Product, CommunityPost
+from .forms import KaLocalRegistrationForm, UserProfileUpdateForm, ProductForm, CommunityPostForm
 from django.db import transaction
 from django.db.models import Q
 from django.views.decorators.http import require_POST
@@ -292,31 +292,89 @@ def product_delete_view(request, pk):
 def community_feed_view(request):
     profile = _get_or_create_user_profile(request.user)
     barangays = Location.objects.all()
-    sample_posts = [
-        {
-            'author': 'Nanay Maria', 'role': 'VENDOR', 'barangay': profile.location.barangay_name,
-            'time_ago': '2 hours ago',
-            'content': 'Fresh batch of ngohiong ready by 3 pm today. Message me to reserve yours!',
-        },
-        {
-            'author': profile.full_name, 'role': profile.role, 'barangay': profile.location.barangay_name,
-            'time_ago': '5 hours ago',
-            'content': 'Looking for someone who sells fresh buko juice nearby. Any recommendations?',
-        },
-        {
-            'author': 'Kuya Ben', 'role': 'VENDOR', 'barangay': profile.location.barangay_name,
-            'time_ago': 'Yesterday',
-            'content': 'Busay mangoes are in season. ₱130 per kg until Friday, free delivery inside the barangay.',
-        },
-    ]
+
+    if request.method == 'POST':
+        form = CommunityPostForm(request.POST)
+        if form.is_valid():
+            with transaction.atomic():
+                post = form.save(commit=False)
+                post.author = profile  # Enforced server-side (never trust client input)
+                post.save()
+            messages.success(request, "Your post has been published to the Community Feed!")
+            return redirect('community:feed')
+        messages.error(request, "Please fix the error below before posting.")
+    else:
+        form = CommunityPostForm()
+
+    active_filter = request.GET.get('filter', 'all')
+    location_param = request.GET.get('location', '')
+    selected_location = None
+
+    posts = CommunityPost.objects.select_related(
+        'author', 'author__location', 'author__user'
+    )
+
+    if active_filter == 'my_barangay':
+        selected_location = profile.location
+        posts = posts.filter(author__location=profile.location)
+    elif active_filter == 'vendors':
+        posts = posts.filter(author__role=UserProfile.ROLE_VENDOR)
+
+    if location_param and location_param != 'all' and location_param.isdecimal():
+        loc = Location.objects.filter(pk=location_param).first()
+        if loc:
+            selected_location = loc
+            posts = posts.filter(author__location=loc)
+
     return render(request, 'community/feed.html', {
         'profile': profile,
         'barangays': barangays,
-        'sample_posts': sample_posts,
-        'is_sample': True,
+        'selected_location': selected_location,
+        'active_filter': active_filter,
+        'form': form,
+        'posts': posts,
     })
 
 
+@login_required
+def community_post_update_view(request, pk):
+    profile = _get_or_create_user_profile(request.user)
+    # Ownership check: only the author can edit their own post
+    post = get_object_or_404(CommunityPost, pk=pk, author=profile)
+
+    if request.method == 'POST':
+        form = CommunityPostForm(request.POST, instance=post)
+        if form.is_valid():
+            with transaction.atomic():
+                form.save()
+            messages.success(request, "Your post has been updated.")
+            return redirect('community:feed')
+    else:
+        form = CommunityPostForm(instance=post)
+
+    return render(request, 'community/post_form.html', {
+        'profile': profile,
+        'form': form,
+        'post': post,
+    })
+
+
+@login_required
+def community_post_delete_view(request, pk):
+    profile = _get_or_create_user_profile(request.user)
+    # Ownership check: only the author can delete their own post
+    post = get_object_or_404(CommunityPost, pk=pk, author=profile)
+
+    if request.method == 'POST':
+        with transaction.atomic():
+            post.delete()
+        messages.success(request, "Your post has been deleted.")
+        return redirect('community:feed')
+
+    return render(request, 'community/post_confirm_delete.html', {
+        'profile': profile,
+        'post': post,
+    })
 @login_required
 def chat_inbox_view(request):
     profile = _get_or_create_user_profile(request.user)

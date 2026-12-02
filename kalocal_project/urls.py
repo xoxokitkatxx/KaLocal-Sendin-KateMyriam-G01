@@ -6,7 +6,11 @@ from django.conf.urls.static import static
 from accounts import views as account_views
 
 community_patterns = (
-    [path('', account_views.community_feed_view, name='feed')],
+    [
+        path('', account_views.community_feed_view, name='feed'),
+        path('edit/<int:pk>/', account_views.community_post_update_view, name='post_update'),
+        path('delete/<int:pk>/', account_views.community_post_delete_view, name='post_delete'),
+    ],
     'community',
 )
 chat_patterns = (

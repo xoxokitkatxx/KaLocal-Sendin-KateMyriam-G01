@@ -2,7 +2,7 @@ from django.test import TestCase
 from django.contrib.auth.models import User
 from uuid import uuid4
 from django.urls import reverse
-from .models import Location, Product, UserProfile
+from .models import Location, Product, UserProfile, CommunityPost
 
 
 class DashboardTests(TestCase):
@@ -228,3 +228,85 @@ class ProductCatalogHardeningTests(TestCase):
         self.client.force_login(self.vendor_user)
         response = self.client.get(reverse('product_update', args=[999999]))
         self.assertEqual(response.status_code, 404)
+
+
+class CommunityFeedTests(TestCase):
+    def setUp(self):
+        self.suffix = uuid4().hex
+        self.apas = Location.objects.create(barangay_name=f'Apas-{self.suffix}', city='Cebu City')
+        self.lahug = Location.objects.create(barangay_name=f'Lahug-{self.suffix}', city='Cebu City')
+
+        self.vendor_user = User.objects.create_user(username=f'cf_vendor_{self.suffix}', password='Password123!')
+        self.vendor_profile = UserProfile.objects.create(
+            user=self.vendor_user, full_name='Nanay Maria',
+            email=f'cf_vendor_{self.suffix}@example.com', role=UserProfile.ROLE_VENDOR, location=self.apas,
+        )
+        self.consumer_user = User.objects.create_user(username=f'cf_consumer_{self.suffix}', password='Password123!')
+        self.consumer_profile = UserProfile.objects.create(
+            user=self.consumer_user, full_name='Kit Kaon',
+            email=f'cf_consumer_{self.suffix}@example.com', role=UserProfile.ROLE_CONSUMER, location=self.lahug,
+        )
+        self.vendor_post = CommunityPost.objects.create(
+            author=self.vendor_profile, content='Fresh ngohiong ready at 3pm!'
+        )
+
+    def test_community_feed_requires_login(self):
+        response = self.client.get(reverse('community:feed'))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('/login/', response.url)
+
+    def test_create_community_post_valid(self):
+        self.client.force_login(self.consumer_user)
+        response = self.client.post(reverse('community:feed'), {'content': 'Looking for fresh buko juice!'})
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(
+            CommunityPost.objects.filter(author=self.consumer_profile, content='Looking for fresh buko juice!').exists()
+        )
+
+    def test_create_community_post_blank_rejected(self):
+        self.client.force_login(self.consumer_user)
+        response = self.client.post(reverse('community:feed'), {'content': '   '})
+        self.assertEqual(response.status_code, 200)
+        self.assertFormError(response.context['form'], 'content', 'Post content cannot be empty.')
+
+    def test_filter_my_barangay_and_vendors(self):
+        CommunityPost.objects.create(author=self.consumer_profile, content='Lahug request')
+        self.client.force_login(self.consumer_user)
+
+        res_brgy = self.client.get(reverse('community:feed'), {'filter': 'my_barangay'})
+        self.assertContains(res_brgy, 'Lahug request')
+        self.assertNotContains(res_brgy, 'Fresh ngohiong ready at 3pm!')
+
+        res_vendors = self.client.get(reverse('community:feed'), {'filter': 'vendors'})
+        self.assertContains(res_vendors, 'Fresh ngohiong ready at 3pm!')
+        self.assertNotContains(res_vendors, 'Lahug request')
+
+    def test_author_can_update_own_post(self):
+        self.client.force_login(self.vendor_user)
+        response = self.client.post(
+            reverse('community:post_update', args=[self.vendor_post.pk]),
+            {'content': 'Updated ngohiong time: 4pm!'}
+        )
+        self.assertEqual(response.status_code, 302)
+        self.vendor_post.refresh_from_db()
+        self.assertEqual(self.vendor_post.content, 'Updated ngohiong time: 4pm!')
+
+    def test_other_user_cannot_update_post(self):
+        self.client.force_login(self.consumer_user)
+        response = self.client.post(
+            reverse('community:post_update', args=[self.vendor_post.pk]),
+            {'content': 'Hacked post'}
+        )
+        self.assertEqual(response.status_code, 404)
+
+    def test_author_can_delete_own_post(self):
+        self.client.force_login(self.vendor_user)
+        response = self.client.post(reverse('community:post_delete', args=[self.vendor_post.pk]))
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(CommunityPost.objects.filter(pk=self.vendor_post.pk).exists())
+
+    def test_other_user_cannot_delete_post(self):
+        self.client.force_login(self.consumer_user)
+        response = self.client.post(reverse('community:post_delete', args=[self.vendor_post.pk]))
+        self.assertEqual(response.status_code, 404)
+        self.assertTrue(CommunityPost.objects.filter(pk=self.vendor_post.pk).exists())
