@@ -1,0 +1,37 @@
+{% extends 'base_app.html' %}
+{% block title %}Consumer Directory | KaLocal{% endblock %}
+{% block app_grid_class %}{% endblock %}
+
+{% block sidebar %}
+  {% include 'includes/_sidebar_filters.html' %}
+{% endblock %}
+
+{% block content %}
+<section class="kl-card kl-pagehead">
+  <div>
+    <span class="kl-tag" style="margin-bottom:8px">Consumer Directory</span>
+    <h1>Today&rsquo;s Picks</h1>
+    <p style="margin:4px 0 0">
+      Products available near
+      <strong>
+        {% if selected_location %}{{ selected_location.barangay_name }}, {{ selected_location.city }}{% else %}All Cebu City Barangays{% endif %}
+      </strong>
+    </p>
+  </div>
+  <div class="kl-row">
+    <span class="kl-tag kl-tag--yellow" style="padding:8px 14px;font-size:13px">Within {{ request.GET.within|default:'2' }} km</span>
+    <button type="button" class="kl-btn kl-btn--sm">Saved Vendors (0)</button>
+  </div>
+</section>
+
+<section class="kl-products" aria-label="Available products">
+  {% for product in products %}
+    {% include 'includes/_product_card.html' with product=product is_sample=False %}
+  {% empty %}
+    <div class="kl-card" style="grid-column:1 / -1;text-align:center">
+      <h2 style="font-size:28px;margin-bottom:8px">No matching products found</h2>
+      <p style="margin:0;font-weight:700">Try selecting another barangay or clearing your search filters.</p>
+    </div>
+  {% endfor %}
+</section>
+{% endblock %}

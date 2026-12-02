@@ -1,0 +1,40 @@
+{% load kalocal_tags %}
+<article class="kl-card kl-product">
+  <label class="kl-fav" aria-label="Save {{ product.name }}">
+    <input type="checkbox">
+    <span aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+      </svg>
+    </span>
+  </label>
+
+  {% if product.image %}
+    <img src="{{ product.image.url }}" alt="{{ product.name }}"
+         style="width:100%;height:150px;object-fit:cover;display:block;border-bottom:1px solid var(--line)">
+  {% else %}
+    <div class="kl-ph">No Image Available</div>
+  {% endif %}
+
+  <div class="kl-product-body">
+    <div class="kl-row" style="gap:6px;margin-bottom:8px">
+      <span class="{{ product.category|category_tag_class }}">
+        {% if product.get_category_display %}{{ product.get_category_display }}{% else %}{{ product.category }}{% endif %}
+      </span>
+      {% if is_sample %}<span class="kl-tag kl-tag--note">Sample data</span>{% endif %}
+    </div>
+
+    <h3 style="font-family:Nunito,sans-serif;font-weight:800;font-size:18px;color:var(--ink);margin:0 0 4px">
+      {{ product.name }}
+    </h3>
+    <div class="kl-price">&#8369;{{ product.price }}</div>
+    <p style="font-size:13px;margin:4px 0 14px;opacity:.8">
+      {% if is_sample %}
+        {{ product.store }} &middot; {{ product.barangay }}
+      {% else %}
+        {{ product.vendor.full_name }} &middot; {{ product.vendor.location.barangay_name }}
+      {% endif %}
+    </p>
+    <a href="{% url 'chat:inbox' %}" class="kl-btn kl-btn--block kl-btn--sm">Message Vendor</a>
+  </div>
+</article>
