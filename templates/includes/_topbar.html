@@ -1,0 +1,40 @@
+{% load static kalocal_tags %}
+{% with view_name=request.resolver_match.view_name|default:'' url_name=request.resolver_match.url_name|default:'' %}
+<header class="kl-topbar">
+  <a href="{% if user.profile.role == 'VENDOR' %}{% url 'vendor_dashboard' %}{% else %}{% url 'consumer_dashboard' %}{% endif %}" class="kl-logo" aria-label="KaLocal Home">
+    <img src="{% static 'images/kalocal-logo.png' %}" alt="KaLocal">
+  </a>
+
+  <nav class="kl-tabs" aria-label="Primary navigation">
+    <a href="{% if user.profile.role == 'VENDOR' %}{% url 'vendor_dashboard' %}{% else %}{% url 'consumer_dashboard' %}{% endif %}"
+       class="kl-tab{% if url_name == 'dashboard' or url_name == 'vendor_dashboard' or url_name == 'consumer_dashboard' or url_name == 'home' %} is-active{% endif %}">
+      Home
+    </a>
+    <a href="{% url 'community:feed' %}"
+       class="kl-tab{% if 'community:' in view_name %} is-active{% endif %}">
+      Community Feed
+    </a>
+    <a href="{% url 'chat:inbox' %}"
+       class="kl-tab{% if 'chat:' in view_name %} is-active{% endif %}">
+      Chatbox
+    </a>
+    <a href="{% url 'vendors:top' %}"
+       class="kl-tab{% if 'vendors:' in view_name %} is-active{% endif %}">
+      Top Vendors
+    </a>
+  </nav>
+
+  <div class="kl-topbar-user">
+    {% with display_name=user.profile.full_name|default:user.username %}
+    <a href="{% url 'profile' %}" class="kl-btn kl-btn--sm" style="padding-left:6px">
+      <span class="kl-avatar" style="width:30px;height:30px;font-size:14px" aria-hidden="true">{{ display_name|initial }}</span>
+      <span>{{ display_name }}</span>
+    </a>
+    {% endwith %}
+    <form method="post" action="{% url 'logout' %}" style="margin:0">
+      {% csrf_token %}
+      <button type="submit" class="kl-btn kl-btn--sm">Logout</button>
+    </form>
+  </div>
+</header>
+{% endwith %}

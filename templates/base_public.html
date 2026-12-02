@@ -1,0 +1,29 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}KaLocal{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lobster&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/kalocal.css' %}">
+</head>
+<body>
+  <div class="kl-strip" aria-hidden="true"></div>
+  <header class="kl-bar">
+    <div class="kl-container kl-bar-inner">
+      <a href="{% url 'login' %}" class="kl-logo" aria-label="KaLocal Home">
+        <img src="{% static 'images/kalocal-logo.png' %}" alt="KaLocal">
+      </a>
+      <a href="{% url 'login' %}" class="kl-btn kl-btn--sm">Login</a>
+      <a href="{% url 'register' %}" class="kl-btn kl-btn--yellow kl-btn--sm">Sign Up</a>
+    </div>
+  </header>
+
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

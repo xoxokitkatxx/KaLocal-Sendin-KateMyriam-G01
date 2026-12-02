@@ -1,0 +1,7 @@
+{% if messages %}
+  {% for message in messages %}
+    <div class="kl-note{% if 'error' in message.tags or 'warning' in message.tags %} kl-note--error{% endif %}" role="alert">
+      {{ message }}
+    </div>
+  {% endfor %}
+{% endif %}
