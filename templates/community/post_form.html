@@ -1,0 +1,25 @@
+{% extends 'base_app.html' %}
+{% block title %}Edit Post | KaLocal{% endblock %}
+
+{% block content %}
+<div style="max-width:700px;margin:0 auto">
+  <div style="margin-bottom:16px">
+    <a href="{% url 'community:feed' %}" class="kl-btn kl-btn--sm">&larr; Back to Community Feed</a>
+  </div>
+  <section class="kl-card">
+    <h1 style="font-size:34px;margin-bottom:8px">Edit Community Post</h1>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <label for="{{ form.content.id_for_label }}">Post content</label>
+      {{ form.content }}
+      {% if form.content.errors %}
+        <div style="color:#B01C26;font-size:13px;font-weight:800;margin-top:6px">{{ form.content.errors.0 }}</div>
+      {% endif %}
+      <div class="kl-row" style="justify-content:flex-end;margin-top:18px">
+        <a href="{% url 'community:feed' %}" class="kl-btn kl-btn--sm">Cancel</a>
+        <button type="submit" class="kl-btn kl-btn--blue kl-btn--sm">Save Changes</button>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}
