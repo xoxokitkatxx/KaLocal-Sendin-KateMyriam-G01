@@ -2,7 +2,7 @@ from django import forms
 from django.contrib.auth.models import User
 from django.contrib.auth.forms import UserCreationForm
 from django.db import transaction
-from .models import UserProfile, Location, Product
+from .models import UserProfile, Location, Product, CommunityPost
 
 
 
@@ -160,4 +160,27 @@ class ProductForm(forms.ModelForm):
             raise forms.ValidationError("Price must be greater than ₱0.00 (BR-04).")
         return price
 
-        
+class CommunityPostForm(forms.ModelForm):
+    class Meta:
+        model = CommunityPost
+        fields = ['content']
+        widgets = {
+            'content': forms.Textarea(attrs={
+                'class': 'kl-input',
+                'rows': 3,
+                'placeholder': 'Share a request, thought, or market update with your barangay...',
+            })
+        }
+        error_messages = {
+            'content': {
+                'required': 'Post content cannot be empty.',
+            }
+        }
+
+    def clean_content(self):
+        content = self.cleaned_data.get('content', '').strip()
+        if not content:
+            raise forms.ValidationError("Post content cannot be empty.")
+        if len(content) > 1000:
+            raise forms.ValidationError("Post content cannot exceed 1,000 characters.")
+        return content
