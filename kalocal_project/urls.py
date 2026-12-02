@@ -13,6 +13,7 @@ community_patterns = (
     ],
     'community',
 )
+
 chat_patterns = (
     [path('', account_views.chat_inbox_view, name='inbox')],
     'chat',

@@ -1,42 +1,56 @@
-# KaLocal 
+# KaLocal
 
-KaLocal is a web-based local product directory for barangays in Cebu City. It empowers residents to discover fresh goods, cooked food, and trusted sari-sari stores right in their own neighborhood.
+KaLocal is a web-based local product directory and community platform for barangays in Cebu City. It empowers residents to discover fresh goods, cooked food, home services, and trusted sari-sari stores right in their own neighborhood, while giving local vendors and consumers a shared barangay discussion board.
 
-## Current State of the Project (Phase 3 - Hardening)
+## Current State of the Project
 
-This repository reflects Phase 3 (Hardening of Core Features) of development. The codebase implements and hardens the foundational **Account Feature** and our vertical slice **Core Feature**. Active features include:
+This repository reflects the latest increment of KaLocal—combining the **Phase 3 Hardening**, the **KaLocal Filipino-Themed UI Refresh**, and the **Community Feed Core Feature (SDD F-05)**:
 
-- **Product Catalog Management (Core Feature):** Vendors can fully manage their catalog (Create, Read, Update, Delete product listings) with server-side validation (`price > 0`), ownership checks, and `transaction.atomic()` safeguards.
-- **Security & Access Control:** Login-required views, view-level role checks (`VENDOR` vs. `CONSUMER`), POST-only destructive actions (`logout`, account delete, product delete/update), CSRF protection, and custom 404/500 error pages.
-- **Automated Testing:** 12 passing Django tests covering dashboards, validation, role-based access control, and cross-vendor protection.
-- Secure Registration and Login/Logout workflows.
-- Profile viewing, editing, and account deletion.
-- Role-based dashboards (Vendor and Consumer) optimized with `select_related()`.
-- Barangay-filtered product browsing. 
-  *(Note: Text search, category chips, and consumer-to-vendor interaction buttons like "View Store" or "Message Vendor" are currently UI placeholders slated for upcoming phases).*
+- **Community Feed (SDD F-05):** Authenticated Vendors and Consumers can create, read, filter, edit, and delete public requests, inquiries, and barangay market updates backed by the `community_posts` PostgreSQL table (`CommunityPost`). Includes sidebar filters (`All Posts`, `My Barangay`, `Vendors`, Barangay dropdown), server-side validation (`CommunityPostForm` rejecting blank/whitespace and >1,000-character posts), server-side author binding, ownership checks (`404` for non-owners), and POST-only deletion with confirmation.
+- **Product Catalog Management (SDD F-02):** Hardened Vendor CRUD (`Create`, `Read`, `Update`, `Delete`) enforcing `price > 0` (BR-04), `VENDOR`-only access (BR-05), strict ownership checks (`get_object_or_404`), `transaction.atomic()` saves, and optional product images with a banig-striped placeholder fallback.
+- **Interactive Dashboard Search & Filters:** Working text search (`q`), barangay selector (`location`), category filters (`FOOD`, `PRODUCE`, `GROCERY`, `SERVICES`), min/max price range, freshness (`today` / `3days`), active listings toggle, and one-time browser geolocation (`navigator.geolocation.getCurrentPosition`, no background tracking per SDD Section 1.6).
+- **KaLocal Filipino-Themed UI Refresh:** Sticky translucent top navigation bar (`Home`, `Community Feed`, `Chatbox`, `Top Vendors`), two-column sticky sidebar layout (`base_app.html` / `base_public.html`), custom `kl-*` CSS design tokens (`accounts/static/css/kalocal.css`), Google Fonts (`Lobster` and `Nunito`), responsive breakpoints (`900px` and `760px`), and visible keyboard focus states.
+- **Upcoming Feature UI Previews:** Login-required **Chatbox** (`/chat/`, `chat:inbox`) and **Top Vendors** (`/vendors/top/`, `vendors:top`) pages rendered with clearly marked `"Sample data"` badges, slated for PostgreSQL backend integration in the Final Increment (SDD F-04 and F-06).
+- **Security & Access Control:** `@login_required` on protected views, view-level role and ownership checks, `@require_POST` logout and account deletion, CSRF tokens on every POST form, `select_related()` query optimization, custom `404`/`500` error pages, and `.env` secret isolation.
+- **Automated Testing:** **20 passing Django tests** in `accounts/tests.py` (`DashboardTests`, `ProductCatalogHardeningTests`, and `CommunityFeedTests`).
 
-The user interface is fully responsive, built with **Bootstrap 5** (via CDN) and styled with a custom Filipino theme. 
+## Core Features
 
-## Core Feature: Product Catalog Management
+### 1. Community Feed (SDD F-05)
+A shared barangay discussion board stored in PostgreSQL (`community_posts`):
+- **Create:** Vendors and Consumers publish market updates, stock announcements, or product inquiries from the composer card.
+- **Read & Filter:** Browse the live feed filtered by **All Posts**, **My Barangay**, **Vendors**, or any Cebu City barangay.
+- **Update:** Post authors can edit their own posts at `/community/edit/<pk>/`.
+- **Delete:** Post authors can permanently remove their own posts via POST confirmation at `/community/delete/<pk>/`.
 
-The core functionality of KaLocal is the localized product directory. This vertical slice allows authorized **Vendors** to manage their digital storefronts through complete CRUD operations:
-- **Create:** Vendors can add new products (with names, prices, categories, and optional images).
-- **Read:** Products dynamically render on the vendor's dashboard and the consumer's barangay directory.
-- **Update:** Vendors can edit existing product details to keep inventory accurate.
-- **Delete:** Vendors can permanently remove products from their catalog (with a safeguard confirmation step).
-
-All data strictly persists to a PostgreSQL database, ensuring products are always tied directly to the vendor's assigned barangay.
+### 2. Product Catalog Management (SDD F-02)
+A localized product directory stored in PostgreSQL (`products`), linked directly to the vendor's assigned barangay:
+- **Create:** Vendors add new product listings with names, prices, categories, descriptions, and optional images.
+- **Read:** Products render on the Vendor's management dashboard and the Consumer's barangay directory with search and filter controls.
+- **Update:** Vendors edit their own existing product listings.
+- **Delete:** Vendors remove products from their catalog through a confirmation step.
 
 ## User Roles
 
-1. **Local Vendor / Merchant (VENDOR):** Can create, read, update, and delete their own product listings. They can view their assigned barangay hub, manage their profile, and securely delete their account.
-2. **Consumer (CONSUMER):** Can browse the directory, filter available products by specific barangays, manage their profile, and delete their account.
+1. **Local Vendor / Merchant (`VENDOR`):** Can create, read, update, and delete their own product listings; publish, filter, edit, and delete their own Community Feed posts; manage their profile (with locked role); delete their own account; and preview Chatbox and Top Vendors.
+2. **Consumer (`CONSUMER`):** Can browse and filter active product listings across Cebu City barangays using search, category, price, and freshness filters; publish, filter, edit, and delete their own Community Feed posts; manage their profile (with locked role); delete their own account; and preview Chatbox and Top Vendors.
+
+## Key Application Routes
+
+| Module | URL Path | Route Name | Access |
+| --- | --- | --- | --- |
+| Account Auth | `/accounts/register/`, `/accounts/login/`, `/accounts/logout/` | `register`, `login`, `logout` | Public (`logout` is POST-only) |
+| Profile | `/accounts/profile/`, `/accounts/delete-account/` | `profile`, `delete_account` | Authenticated (`request.user` only) |
+| Dashboards | `/accounts/dashboard/`, `/accounts/dashboard/vendor/`, `/accounts/dashboard/consumer/` | `dashboard`, `vendor_dashboard`, `consumer_dashboard` | Authenticated (role-routed) |
+| Product CRUD | `/accounts/dashboard/vendor/product/add/`, `edit/<pk>/`, `delete/<pk>/` | `product_create`, `product_update`, `product_delete` | `VENDOR` only (owner-checked) |
+| Community Feed CRUD | `/community/`, `/community/edit/<pk>/`, `/community/delete/<pk>/` | `community:feed`, `community:post_update`, `community:post_delete` | Authenticated (edit/delete author-checked) |
+| UI Previews | `/chat/`, `/vendors/top/` | `chat:inbox`, `vendors:top` | Authenticated (sample data placeholders) |
 
 ## Technology Stack
 
-- **Backend & Frontend:** Full-Stack Django 6.1.3 (Django Templates for server-rendered UI)
-- **Database:** PostgreSQL (Configured for local use by default, with Supabase support)
-- **Styling:** Bootstrap 5 (CDN) + Custom CSS
+- **Backend & Frontend:** Full-Stack Django 6.1.3 (Django Templates with `templates/base_public.html`, `templates/base_app.html`, and `templates/includes/`)
+- **Database:** PostgreSQL (Configured via `.env` for Supabase or local PostgreSQL)
+- **Styling & Fonts:** Plain custom CSS (`accounts/static/css/kalocal.css` with `kl-*` design tokens) + Google Fonts (`Lobster` & `Nunito`)
 - **Language:** Python 3.12+
 
 ## Local Setup Instructions
@@ -94,7 +108,7 @@ DB_PORT=5432
 
 ### 5. Run Database Migrations
 
-Apply the schema to your PostgreSQL database:
+Apply the schema (including `locations`, `user_profiles`, `products`, and `community_posts`) to your PostgreSQL database:
 
 ```bash
 python manage.py migrate
@@ -121,11 +135,11 @@ Start the local Django server:
 python manage.py runserver
 ```
 
-Open your browser and navigate to `http://127.0.0.1:8000/` to access the application!
+Open your browser and navigate to `http://127.0.0.1:8000/` to access the application.
 
 ### 8. Running Automated Tests
 
-To run the Django test suite (covering dashboards, server-side validation, role-based access control, ownership checks, and Product Catalog CRUD hardening):
+To run the Django test suite (20 tests across `DashboardTests`, `ProductCatalogHardeningTests`, and `CommunityFeedTests`):
 
 ```bash
 python manage.py test
