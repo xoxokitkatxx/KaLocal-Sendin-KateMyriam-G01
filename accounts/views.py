@@ -1,11 +1,15 @@
+from datetime import timedelta
+from decimal import Decimal, InvalidOperation
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import login, logout
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django.utils import timezone
 from .models import UserProfile, Location, Product
 from .forms import KaLocalRegistrationForm, UserProfileUpdateForm, ProductForm
 from django.db import transaction
+from django.db.models import Q
 from django.views.decorators.http import require_POST
 
 def _get_or_create_user_profile(user):
@@ -31,30 +35,93 @@ def _get_or_create_user_profile(user):
 @login_required
 def dashboard_view(request):
     profile = _get_or_create_user_profile(request.user)
+    barangays = Location.objects.all()
+
+    q = request.GET.get('q', '').strip()
+    category = request.GET.get('category', '').strip()
+    min_price = request.GET.get('min_price', '').strip()
+    max_price = request.GET.get('max_price', '').strip()
+    freshness = request.GET.get('freshness', '').strip()
 
     if profile.role == UserProfile.ROLE_VENDOR:
-        products = Product.objects.filter(vendor=profile).select_related('vendor', 'vendor__location')
-        return render(request, 'accounts/vendor_dashboard.html', {
+        all_vendor_products = Product.objects.filter(vendor=profile).select_related('vendor', 'vendor__location')
+        total_products_count = all_vendor_products.count()
+        active_count = all_vendor_products.filter(is_active=True).count()
+        is_active_only_filter = request.GET.get('active_only') == '1'
+
+        products = all_vendor_products
+        if is_active_only_filter:
+            products = products.filter(is_active=True)
+        if q:
+            products = products.filter(Q(name__icontains=q) | Q(description__icontains=q))
+        if category:
+            products = products.filter(category=category)
+        if min_price:
+            try:
+                products = products.filter(price__gte=Decimal(min_price))
+            except (InvalidOperation, ValueError):
+                pass
+        if max_price:
+            try:
+                products = products.filter(price__lte=Decimal(max_price))
+            except (InvalidOperation, ValueError):
+                pass
+        if freshness == 'today':
+            products = products.filter(created_at__date=timezone.localdate())
+        elif freshness == '3days':
+            products = products.filter(created_at__gte=timezone.now() - timedelta(days=3))
+
+        has_filters = bool(q or category or min_price or max_price or freshness or is_active_only_filter)
+        return render(request, 'dashboards/vendor_home.html', {
             'profile': profile,
+            'barangays': barangays,
+            'selected_location': profile.location,
             'products': products,
-            'active_products_count': products.filter(is_active=True).count(),
+            'total_products_count': total_products_count,
+            'active_products_count': active_count,
+            'is_active_only_filter': is_active_only_filter,
+            'has_filters': has_filters,
         })
 
-    barangays = Location.objects.all()
     selected_location = profile.location
-    location_id = request.GET.get('location')
-    if location_id and location_id.isdecimal():
-        selected_location = Location.objects.filter(pk=location_id).first() or profile.location
+    location_param = request.GET.get('location')
+    if location_param == 'all':
+        selected_location = None
+    elif location_param and location_param.isdecimal():
+        selected_location = Location.objects.filter(pk=location_param).first() or profile.location
 
-    products = Product.objects.filter(
-        vendor__location=selected_location,
-        is_active=True,
-    ).select_related('vendor', 'vendor__location')
-    return render(request, 'accounts/consumer_dashboard.html', {
+    products = Product.objects.filter(is_active=True).select_related('vendor', 'vendor__location')
+    if selected_location is not None:
+        products = products.filter(vendor__location=selected_location)
+
+    if q:
+        products = products.filter(
+            Q(name__icontains=q) | Q(description__icontains=q) | Q(vendor__full_name__icontains=q)
+        )
+    if category:
+        products = products.filter(category=category)
+    if min_price:
+        try:
+            products = products.filter(price__gte=Decimal(min_price))
+        except (InvalidOperation, ValueError):
+            pass
+    if max_price:
+        try:
+            products = products.filter(price__lte=Decimal(max_price))
+        except (InvalidOperation, ValueError):
+            pass
+    if freshness == 'today':
+        products = products.filter(created_at__date=timezone.localdate())
+    elif freshness == '3days':
+        products = products.filter(created_at__gte=timezone.now() - timedelta(days=3))
+
+    has_filters = bool(q or category or min_price or max_price or freshness or location_param)
+    return render(request, 'dashboards/consumer_home.html', {
         'profile': profile,
         'barangays': barangays,
         'selected_location': selected_location,
         'products': products,
+        'has_filters': has_filters,
     })
 
 def register_view(request):

@@ -20,7 +20,8 @@
   </div>
   <div class="kl-row">
     <span class="kl-tag kl-tag--yellow" style="padding:8px 14px;font-size:13px">Within {{ request.GET.within|default:'2' }} km</span>
-    <button type="button" class="kl-btn kl-btn--sm">Saved Vendors (0)</button>
+    <a href="?location=all" class="kl-btn kl-btn--sm">All Barangays</a>
+    <button type="button" id="kl-saved-btn" class="kl-btn kl-btn--sm" aria-pressed="false">Saved Vendors (0)</button>
   </div>
 </section>
 
@@ -30,34 +31,165 @@
   {% empty %}
     <div class="kl-card" style="grid-column:1 / -1;text-align:center">
       <h2 style="font-size:28px;margin-bottom:8px">No matching products found</h2>
-      <p style="margin:0;font-weight:700">Try selecting another barangay or clearing your search filters.</p>
+      <p style="margin:0 0 18px;font-weight:700">Try selecting another barangay or clearing your search filters.</p>
+      <div class="kl-row" style="justify-content:center">
+        <a href="{% url 'dashboard' %}" class="kl-btn kl-btn--sm">Clear Filters</a>
+        <a href="?location=all" class="kl-btn kl-btn--yellow kl-btn--sm">Browse All Barangays</a>
+      </div>
     </div>
   {% endfor %}
 </section>
+
+<div id="kl-saved-empty" class="kl-card" style="display:none;text-align:center;margin-top:20px">
+  <h2 style="font-size:28px;margin-bottom:8px">No saved items in this view</h2>
+  <p style="margin:0 0 16px;font-weight:700">Click the heart icon on any product card to save it here.</p>
+  <button type="button" id="kl-show-all-btn" class="kl-btn kl-btn--sm">Show All Products</button>
+</div>
 {% endblock %}
 
 {% block extra_js %}
 <script>
 (function(){
+  const BRGY_COORDS = {
+    'apas': [10.3396, 123.9056],
+    'banilad': [10.3439, 123.9136],
+    'basak san nicolas': [10.2916, 123.8732],
+    'busay': [10.3694, 123.8691],
+    'capitol site': [10.3142, 123.8906],
+    'guadalupe': [10.3247, 123.8825],
+    'it park / lahug': [10.3304, 123.9068],
+    'kasambagan': [10.3243, 123.9122],
+    'labangon': [10.3033, 123.8829],
+    'lahug': [10.3321, 123.8975],
+    'mabolo': [10.3212, 123.9143],
+    'pardo': [10.2788, 123.8548],
+    'punta princesa': [10.2952, 123.8726],
+    'sambag i': [10.3054, 123.8942],
+    'sambag ii': [10.3095, 123.8919],
+    'talamban': [10.3712, 123.9163],
+    'tisa': [10.2994, 123.8697]
+  };
+
   const btn = document.getElementById('kl-live-loc-btn');
   const status = document.getElementById('kl-live-loc-status');
-  if (!btn || !status) return;
-  btn.addEventListener('click', function(){
-    if (!navigator.geolocation) {
-      status.textContent = 'Geolocation is not supported by your browser.';
-      return;
+  const selectEl = document.getElementById('kl-barangay');
+  const filterForm = document.getElementById('kl-filter-form');
+
+  if (btn && status && selectEl && filterForm) {
+    btn.addEventListener('click', function(){
+      if (!navigator.geolocation) {
+        status.textContent = 'Geolocation is not supported by your browser.';
+        return;
+      }
+      status.textContent = 'Checking your approximate location once...';
+      navigator.geolocation.getCurrentPosition(
+        function(pos) {
+          const lat = pos.coords.latitude;
+          const lon = pos.coords.longitude;
+          let bestOpt = null;
+          let bestDist = Infinity;
+          Array.from(selectEl.options).forEach(function(opt) {
+            if (!opt.value || opt.value === 'all') return;
+            const name = opt.textContent.split(',')[0].trim().toLowerCase();
+            const coords = BRGY_COORDS[name];
+            if (!coords) return;
+            const d = Math.hypot(lat - coords[0], lon - coords[1]);
+            if (d < bestDist) {
+              bestDist = d;
+              bestOpt = opt;
+            }
+          });
+          if (bestOpt) {
+            selectEl.value = bestOpt.value;
+            status.textContent = 'Nearest barangay selected: ' + bestOpt.textContent.trim();
+            filterForm.submit();
+          } else {
+            status.textContent = 'Location detected once. Showing your registered Cebu City barangay.';
+          }
+        },
+        function() {
+          status.textContent = 'Location permission denied. Select your barangay manually above.';
+        },
+        { enableHighAccuracy: false, timeout: 5000 }
+      );
+    });
+  }
+
+  const storageKey = 'kalocal_saved_{{ request.user.username|escapejs }}';
+  const savedBtn = document.getElementById('kl-saved-btn');
+  const savedEmpty = document.getElementById('kl-saved-empty');
+  const showAllBtn = document.getElementById('kl-show-all-btn');
+  const favInputs = Array.from(document.querySelectorAll('.kl-fav-input'));
+  let showingSavedOnly = false;
+
+  function loadSaved() {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      return raw ? JSON.parse(raw) : [];
+    } catch (e) {
+      return [];
     }
-    status.textContent = 'Checking your approximate location once...';
-    navigator.geolocation.getCurrentPosition(
-      function() {
-        status.textContent = 'Location detected once. Showing your registered Cebu City barangay.';
-      },
-      function() {
-        status.textContent = 'Location permission denied. Select your barangay manually above.';
-      },
-      { enableHighAccuracy: false, timeout: 5000 }
-    );
+  }
+
+  function saveIds(ids) {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(ids));
+    } catch (e) {}
+  }
+
+  function syncSavedUI() {
+    const savedIds = loadSaved();
+    let visibleCount = 0;
+    favInputs.forEach(function(cb) {
+      const pid = cb.dataset.productId;
+      const isSaved = savedIds.indexOf(pid) !== -1;
+      cb.checked = isSaved;
+      const card = cb.closest('.kl-product');
+      if (card) {
+        const show = !showingSavedOnly || isSaved;
+        card.style.display = show ? '' : 'none';
+        if (show) visibleCount++;
+      }
+    });
+    if (savedBtn) {
+      savedBtn.textContent = showingSavedOnly
+        ? 'Showing Saved (' + savedIds.length + ')'
+        : 'Saved Vendors (' + savedIds.length + ')';
+      savedBtn.setAttribute('aria-pressed', showingSavedOnly ? 'true' : 'false');
+      savedBtn.classList.toggle('kl-btn--yellow', showingSavedOnly);
+    }
+    if (savedEmpty) {
+      savedEmpty.style.display = (showingSavedOnly && visibleCount === 0) ? '' : 'none';
+    }
+  }
+
+  favInputs.forEach(function(cb) {
+    cb.addEventListener('change', function() {
+      const pid = cb.dataset.productId;
+      let savedIds = loadSaved();
+      if (cb.checked) {
+        if (savedIds.indexOf(pid) === -1) savedIds.push(pid);
+      } else {
+        savedIds = savedIds.filter(function(id) { return id !== pid; });
+      }
+      saveIds(savedIds);
+      syncSavedUI();
+    });
   });
+
+  if (savedBtn) {
+    savedBtn.addEventListener('click', function() {
+      showingSavedOnly = !showingSavedOnly;
+      syncSavedUI();
+    });
+  }
+  if (showAllBtn) {
+    showAllBtn.addEventListener('click', function() {
+      showingSavedOnly = false;
+      syncSavedUI();
+    });
+  }
+  syncSavedUI();
 })();
 </script>
 {% endblock %}
