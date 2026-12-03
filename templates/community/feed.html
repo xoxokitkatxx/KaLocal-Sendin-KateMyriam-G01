@@ -101,8 +101,10 @@
 
   <p style="font-size:17px;margin:0 0 16px;white-space:pre-line">{{ post.content }}</p>
 
-  <div class="kl-row">
-    <a href="{% url 'chat:inbox' %}" class="kl-btn kl-btn--sm">Message</a>
+    <div class="kl-row">
+    {% if post.author_id != profile.pk %}
+      <a href="{% url 'chat:thread' post.author.pk %}" class="kl-btn kl-btn--sm">Message</a>
+    {% endif %}
     <button type="button" class="kl-btn kl-btn--sm">Save</button>
   </div>
 </article>

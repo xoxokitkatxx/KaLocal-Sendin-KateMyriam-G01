@@ -8,46 +8,113 @@
     <h1>Chatbox</h1>
     <p style="margin:4px 0 0">Private messages with local vendors and buyers</p>
   </div>
-  <span class="kl-tag kl-tag--note">Sample data</span>
+  {% if available_contacts %}
+    <form method="get" action="{% url 'chat:inbox' %}" class="kl-row" style="margin:0;gap:8px">
+      <label for="chat-new-to" style="margin:0;font-size:13px">New chat:</label>
+      <select id="chat-new-to" name="to" class="kl-input" style="width:auto;min-width:210px" onchange="if(this.value) this.form.submit()">
+        <option value="">Select a user...</option>
+        {% for contact in available_contacts %}
+          <option value="{{ contact.pk }}"{% if active_partner and contact.pk == active_partner.pk %} selected{% endif %}>
+            {{ contact.full_name }} ({% if contact.role == 'VENDOR' %}Vendor{% else %}Consumer{% endif %} · {{ contact.location.barangay_name }})
+          </option>
+        {% endfor %}
+      </select>
+    </form>
+  {% endif %}
 </section>
 
 <section class="kl-card kl-chat">
-  <div style="border-right:1px solid var(--line)">
+  <!-- Left column: Conversations list -->
+  <div style="border-right:1px solid var(--line);overflow-y:auto;max-height:600px">
     {% for c in conversations %}
-      <div class="kl-chat-item{% if c.active %} is-active{% endif %}">
-        <span class="kl-avatar" style="background:var(--blue)" aria-hidden="true">{{ c.name|initial }}</span>
-        <div style="min-width:0">
-          <div style="font-weight:800;font-size:15px">{{ c.name }}</div>
-          <div style="font-size:13px;opacity:.75">{{ c.preview }}</div>
+      <a href="{% url 'chat:thread' c.partner.pk %}"
+         class="kl-chat-item{% if active_partner and c.partner.pk == active_partner.pk %} is-active{% endif %}">
+        <span class="kl-avatar"
+              style="background:{% if c.partner.role == 'VENDOR' %}var(--blue){% else %}var(--red){% endif %}"
+              aria-hidden="true">
+          {{ c.partner.full_name|initial }}
+        </span>
+        <div style="min-width:0;flex:1">
+          <div style="font-weight:800;font-size:15px">{{ c.partner.full_name }}</div>
+          <div style="font-size:13px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+            {{ c.preview|truncatechars:42 }}
+          </div>
         </div>
+      </a>
+    {% empty %}
+      <div style="padding:24px 16px;text-align:center;opacity:.75;font-size:14px">
+        <p style="margin:0 0 8px;font-weight:800">No conversations yet</p>
+        <p style="margin:0">Pick a user above or click <strong>Message</strong> on any product or community post.</p>
       </div>
     {% endfor %}
   </div>
 
-  <div style="display:flex;flex-direction:column;justify-content:space-between">
-    <div style="padding:16px 20px;border-bottom:1px solid var(--line)">
-      <div style="font-weight:800;font-size:17px">Nanay Maria&rsquo;s Lutong Bahay</div>
-      <div style="font-size:13px;opacity:.75">Vendor &middot; {{ profile.location.barangay_name }}</div>
-    </div>
-
-    <div style="padding:20px;display:flex;flex-direction:column;gap:12px;flex:1">
-      {% for msg in thread %}
-        <div style="display:flex;justify-content:{% if msg.mine %}flex-end{% else %}flex-start{% endif %}">
-          <div class="kl-bubble{% if msg.mine %} kl-bubble--me{% endif %}">{{ msg.text }}</div>
+  <!-- Right column: Active message thread -->
+  <div style="display:flex;flex-direction:column;justify-content:space-between;min-height:560px">
+    {% if active_partner %}
+      <div style="padding:16px 20px;border-bottom:1px solid var(--line)">
+        <div style="font-weight:800;font-size:17px">{{ active_partner.full_name }}</div>
+        <div style="font-size:13px;opacity:.75">
+          {% if active_partner.role == 'VENDOR' %}Vendor{% else %}Consumer{% endif %}
+          &middot; {{ active_partner.location.barangay_name }}
         </div>
-      {% endfor %}
-    </div>
+      </div>
 
-    <form method="post" action="" style="padding:14px 20px;border-top:1px solid var(--line);display:flex;gap:10px" onsubmit="return false;">
-      {% csrf_token %}
-      <label for="chat-msg" style="position:absolute;width:1px;height:1px;overflow:hidden">Type a message</label>
-      <input type="text" id="chat-msg" class="kl-input" placeholder="Type a message...">
-      <button type="submit" class="kl-btn kl-btn--red kl-btn--sm">Send</button>
-    </form>
+      <div id="kl-chat-scroll" style="padding:20px;display:flex;flex-direction:column;gap:12px;flex:1;max-height:430px;overflow-y:auto">
+        {% for msg in thread %}
+          <div style="display:flex;flex-direction:column;align-items:{% if msg.sender_id == profile.pk %}flex-end{% else %}flex-start{% endif %}">
+            <div class="kl-bubble{% if msg.sender_id == profile.pk %} kl-bubble--me{% endif %}">{{ msg.body }}</div>
+            <span style="font-size:11px;opacity:.65;margin-top:3px;padding:0 6px">
+              {{ msg.sent_at|date:"M d, g:i A" }}
+            </span>
+          </div>
+        {% empty %}
+          <div style="margin:auto;text-align:center;opacity:.7;padding:24px">
+            <p style="margin:0;font-weight:700">No messages with {{ active_partner.full_name }} yet.</p>
+            <p style="margin:4px 0 0;font-size:14px">Say hello below to start the conversation!</p>
+          </div>
+        {% endfor %}
+      </div>
+
+      <form method="post"
+            action="{% url 'chat:thread' active_partner.pk %}"
+            style="padding:14px 20px;border-top:1px solid var(--line)"
+            novalidate>
+        {% csrf_token %}
+        <div style="display:flex;gap:10px;align-items:center">
+          <label for="{{ form.body.id_for_label }}" style="position:absolute;width:1px;height:1px;overflow:hidden">
+            Type a message
+          </label>
+          {{ form.body }}
+          <button type="submit" class="kl-btn kl-btn--red kl-btn--sm">Send</button>
+        </div>
+        {% if form.body.errors %}
+          <div style="color:#B01C26;font-size:13px;font-weight:800;margin-top:6px">
+            {{ form.body.errors.0 }}
+          </div>
+        {% endif %}
+      </form>
+    {% else %}
+      <div style="margin:auto;text-align:center;padding:36px">
+        <h2 style="font-size:28px;margin-bottom:8px">Select a conversation</h2>
+        <p style="margin:0;opacity:.75;font-weight:700">
+          Choose a vendor or consumer from the <strong>New chat</strong> menu above, or click <strong>Message Vendor</strong> on any product card.
+        </p>
+      </div>
+    {% endif %}
   </div>
 </section>
 
 <p style="font-size:13px;opacity:.75;margin-top:10px">
   Prototype note: simulated vendors do not send automatic replies.
 </p>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  (function () {
+    const el = document.getElementById('kl-chat-scroll');
+    if (el) el.scrollTop = el.scrollHeight;
+  })();
+</script>
 {% endblock %}

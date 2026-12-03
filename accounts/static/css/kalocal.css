@@ -105,9 +105,10 @@ a:focus-visible,.kl-btn:focus-visible,.kl-tab:focus-visible,.kl-cat:focus-visibl
 /* community + chat + top vendors */
 .kl-post{margin-top:20px;padding:22px}
 .kl-chat{display:grid;grid-template-columns:280px 1fr;min-height:560px;padding:0;overflow:hidden}
-.kl-chat-item{display:flex;gap:10px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
+.kl-chat-item{display:flex;gap:10px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line);text-decoration:none;color:inherit;transition:background .15s}
+.kl-chat-item:hover{background:var(--cream)}
 .kl-chat-item.is-active{background:var(--sun-tint)}
-.kl-bubble{max-width:70%;padding:10px 16px;border:1px solid var(--line);border-radius:18px;background:var(--note)}
+.kl-bubble{max-width:70%;padding:10px 16px;border:1px solid var(--line);border-radius:18px;background:var(--note);white-space:pre-wrap;word-break:break-word}
 .kl-bubble--me{background:var(--blue);color:#fff}
 .kl-rank{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:16px;padding:18px}
 .kl-rank-badge{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px}
