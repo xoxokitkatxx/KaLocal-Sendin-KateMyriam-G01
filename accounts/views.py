@@ -6,8 +6,8 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.utils import timezone
-from .models import UserProfile, Location, Product, CommunityPost
-from .forms import KaLocalRegistrationForm, UserProfileUpdateForm, ProductForm, CommunityPostForm
+from .models import UserProfile, Location, Product, CommunityPost, Message
+from .forms import (KaLocalRegistrationForm, UserProfileUpdateForm, ProductForm, CommunityPostForm, MessageForm, )
 from django.db import transaction
 from django.db.models import Q
 from django.views.decorators.http import require_POST
@@ -376,24 +376,102 @@ def community_post_delete_view(request, pk):
         'post': post,
     })
 @login_required
-def chat_inbox_view(request):
+def chat_inbox_view(request, partner_id=None):
     profile = _get_or_create_user_profile(request.user)
-    conversations = [
-        {'id': 1, 'name': "Nanay Maria's Lutong Bahay", 'role': 'Vendor', 'barangay': profile.location.barangay_name, 'preview': 'Reserved po, thank you!', 'active': True},
-        {'id': 2, 'name': "Kuya Ben's Talipapa Stall", 'role': 'Vendor', 'barangay': profile.location.barangay_name, 'preview': 'Mangoes available', 'active': False},
-        {'id': 3, 'name': 'J&K Neighborhood Mini Mart', 'role': 'Vendor', 'barangay': profile.location.barangay_name, 'preview': 'Gallon refill ₱35', 'active': False},
-    ]
-    thread = [
-        {'mine': True, 'text': 'Good day! Is the ngohiong still available today?'},
-        {'mine': False, 'text': 'Yes po! Ready by 3 pm. How many would you like?'},
-        {'mine': True, 'text': 'Please reserve 6 pieces.'},
-    ]
+
+    # Support starting a chat via the "New conversation" GET dropdown (/chat/?to=<id>)
+    if partner_id is None:
+        to_param = request.GET.get('to', '').strip()
+        if to_param.isdecimal():
+            return redirect('chat:thread', partner_id=int(to_param))
+
+    # 1. Build the user's conversation sidebar (most recent message per partner, 1 query)
+    all_user_messages = (
+        Message.objects.filter(Q(sender=profile) | Q(receiver=profile))
+        .select_related('sender', 'sender__location', 'receiver', 'receiver__location')
+        .order_by('-sent_at', '-message_id')
+    )
+
+    conversations = []
+    seen_partner_ids = set()
+    for msg in all_user_messages:
+        other = msg.receiver if msg.sender_id == profile.pk else msg.sender
+        if other.pk not in seen_partner_ids:
+            seen_partner_ids.add(other.pk)
+            conversations.append({
+                'partner': other,
+                'preview': msg.body,
+                'last_sent_at': msg.sent_at,
+            })
+
+    # 2. Resolve the active conversation partner
+    active_partner = None
+    if partner_id is not None:
+        # BR-07: Prevent self-messaging
+        if partner_id == profile.pk:
+            messages.error(request, "You cannot send a direct message to yourself (BR-07).")
+            return redirect('chat:inbox')
+        # PD3 Hardening: invalid partner IDs return 404 instead of crashing
+        active_partner = get_object_or_404(
+            UserProfile.objects.select_related('location'),
+            pk=partner_id,
+        )
+    elif conversations:
+        active_partner = conversations[0]['partner']
+
+    # If starting a brand-new conversation (e.g., clicked "Message Vendor"), show them at the top
+    if active_partner and active_partner.pk not in seen_partner_ids:
+        conversations.insert(0, {
+            'partner': active_partner,
+            'preview': 'Start a conversation...',
+            'last_sent_at': None,
+        })
+
+    # 3. Handle sending a new message (POST only + PRG redirect)
+    if request.method == 'POST':
+        if active_partner is None:
+            messages.error(request, "Please select a recipient before sending a message.")
+            return redirect('chat:inbox')
+
+        form = MessageForm(request.POST)
+        if form.is_valid():
+            with transaction.atomic():
+                new_msg = form.save(commit=False)
+                new_msg.sender = profile          # BR-06: server-side sender binding
+                new_msg.receiver = active_partner  # BR-06: validated recipient
+                new_msg.save()
+            return redirect('chat:thread', partner_id=active_partner.pk)
+        messages.error(request, "Please fix the error below before sending.")
+    else:
+        form = MessageForm()
+
+    # 4. Load private message thread strictly between logged-in user and active_partner
+    thread = []
+    if active_partner is not None:
+        thread = (
+            Message.objects.filter(
+                Q(sender=profile, receiver=active_partner)
+                | Q(sender=active_partner, receiver=profile)
+            )
+            .select_related('sender', 'receiver')
+            .order_by('sent_at', 'message_id')
+        )
+
+    # List of other users so the user can start a new chat from the Chatbox
+    available_contacts = (
+        UserProfile.objects.exclude(pk=profile.pk)
+        .select_related('location')
+        .order_by('full_name')
+    )
+
     return render(request, 'chat/inbox.html', {
         'profile': profile,
         'conversations': conversations,
+        'active_partner': active_partner,
         'thread': thread,
+        'form': form,
+        'available_contacts': available_contacts,
     })
-
 
 @login_required
 def top_vendors_view(request):
