@@ -110,6 +110,12 @@ a:focus-visible,.kl-btn:focus-visible,.kl-tab:focus-visible,.kl-cat:focus-visibl
 .kl-chat-item.is-active{background:var(--sun-tint)}
 .kl-bubble{max-width:70%;padding:10px 16px;border:1px solid var(--line);border-radius:18px;background:var(--note);white-space:pre-wrap;word-break:break-word}
 .kl-bubble--me{background:var(--blue);color:#fff}
+.kl-chat-search{position:relative}
+.kl-chat-results{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:15;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-hover);max-height:260px;overflow-y:auto}
+.kl-chat-results[hidden]{display:none}
+.kl-chat-result-item{display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);text-decoration:none;color:inherit;transition:background .15s}
+.kl-chat-result-item:last-of-type{border-bottom:0}
+.kl-chat-result-item:hover{background:var(--sun-tint)}
 .kl-rank{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:16px;padding:18px}
 .kl-rank-badge{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px}
 .kl-bar-track{height:14px;margin-top:8px;border:1px solid var(--line);border-radius:99px;background:var(--sun-tint)}

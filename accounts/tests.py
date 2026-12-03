@@ -451,3 +451,64 @@ class DirectMessagingTests(TestCase):
         self.assertContains(response, 'Kit Kaon')
         self.assertContains(response, 'Do you have mangoes?')
         self.assertContains(response, 'Yes po! Ready by 3 pm.')
+
+    def test_search_user_filters_by_name_and_excludes_self(self):
+        self.client.force_login(self.consumer_user)
+
+        res_match = self.client.get(reverse('chat:inbox'), {'q': 'Nanay'})
+        self.assertEqual(res_match.status_code, 200)
+        results = list(res_match.context['search_results'])
+        self.assertIn(self.vendor_profile, results)
+        self.assertNotIn(self.other_consumer_profile, results)
+
+        # BR-07: Searching your own name should never include yourself
+        res_self = self.client.get(reverse('chat:inbox'), {'q': 'Kit Kaon'})
+        self.assertNotIn(self.consumer_profile, list(res_self.context['search_results']))
+        
+class NoCacheAuthenticatedMiddlewareTests(TestCase):
+    def setUp(self):
+        self.suffix = uuid4().hex
+        self.location = Location.objects.create(
+            barangay_name=f'Apas-{self.suffix}',
+            city='Cebu City',
+        )
+        username = f'cacheuser-{self.suffix}'
+        self.user = User.objects.create_user(username=username, password='test-password')
+        self.profile = UserProfile.objects.create(
+            user=self.user,
+            full_name=username.title(),
+            email=f'{username}@example.com',
+            role=UserProfile.ROLE_CONSUMER,
+            location=self.location,
+        )
+
+    def test_authenticated_pages_include_no_store_headers(self):
+        self.client.force_login(self.user)
+        for url_name in ('dashboard', 'profile', 'community:feed', 'chat:inbox'):
+            response = self.client.get(reverse(url_name))
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(
+                response['Cache-Control'],
+                'no-store, no-cache, must-revalidate, max-age=0',
+            )
+            self.assertEqual(response['Pragma'], 'no-cache')
+            self.assertEqual(response['Expires'], '0')
+
+    def test_public_login_page_is_not_forced_no_store(self):
+        response = self.client.get(reverse('login'))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('no-store', response.get('Cache-Control', ''))
+
+    def test_logout_clears_session_and_sets_no_store_headers(self):
+        self.client.force_login(self.user)
+        response = self.client.post(reverse('logout'))
+        self.assertEqual(response.status_code, 302)
+        self.assertRedirects(response, reverse('login'))
+        self.assertEqual(
+            response['Cache-Control'],
+            'no-store, no-cache, must-revalidate, max-age=0',
+        )
+
+        dashboard_response = self.client.get(reverse('dashboard'))
+        self.assertEqual(dashboard_response.status_code, 302)
+        self.assertIn(reverse('login'), dashboard_response['Location'])

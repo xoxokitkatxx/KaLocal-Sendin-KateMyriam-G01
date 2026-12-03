@@ -379,12 +379,6 @@ def community_post_delete_view(request, pk):
 def chat_inbox_view(request, partner_id=None):
     profile = _get_or_create_user_profile(request.user)
 
-    # Support starting a chat via the "New conversation" GET dropdown (/chat/?to=<id>)
-    if partner_id is None:
-        to_param = request.GET.get('to', '').strip()
-        if to_param.isdecimal():
-            return redirect('chat:thread', partner_id=int(to_param))
-
     # 1. Build the user's conversation sidebar (most recent message per partner, 1 query)
     all_user_messages = (
         Message.objects.filter(Q(sender=profile) | Q(receiver=profile))
@@ -457,12 +451,21 @@ def chat_inbox_view(request, partner_id=None):
             .order_by('sent_at', 'message_id')
         )
 
-    # List of other users so the user can start a new chat from the Chatbox
-    available_contacts = (
+        # 5. Search users by full name, username, or barangay (always excluding self per BR-07)
+    search_query = request.GET.get('q', '').strip()
+    contacts_qs = (
         UserProfile.objects.exclude(pk=profile.pk)
-        .select_related('location')
+        .select_related('location', 'user')
         .order_by('full_name')
     )
+    if search_query:
+        search_results = contacts_qs.filter(
+            Q(full_name__icontains=search_query)
+            | Q(user__username__icontains=search_query)
+            | Q(location__barangay_name__icontains=search_query)
+        )
+    else:
+        search_results = contacts_qs
 
     return render(request, 'chat/inbox.html', {
         'profile': profile,
@@ -470,7 +473,8 @@ def chat_inbox_view(request, partner_id=None):
         'active_partner': active_partner,
         'thread': thread,
         'form': form,
-        'available_contacts': available_contacts,
+        'search_query': search_query,
+        'search_results': search_results,
     })
 
 @login_required
