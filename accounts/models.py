@@ -1,7 +1,8 @@
 import django
 from django.db import models
 from django.contrib.auth.models import User
-from django.db.models import Q
+from django.db.models import Q, F
+from django.core.exceptions import ValidationError
 from decimal import Decimal
 from django.core.validators import MinValueValidator
 
@@ -124,3 +125,38 @@ class CommunityPost(models.Model):
 
     def __str__(self):
         return f"Post #{self.post_id} by {self.author.full_name}"
+
+
+class Message(models.Model):
+    message_id = models.AutoField(primary_key=True)
+    sender = models.ForeignKey(
+        UserProfile,
+        on_delete=models.CASCADE,
+        db_column='sender_id',
+        related_name='sent_messages',
+    )  # BR-06
+    receiver = models.ForeignKey(
+        UserProfile,
+        on_delete=models.CASCADE,
+        db_column='receiver_id',
+        related_name='received_messages',
+    )  # BR-06
+    body = models.TextField()
+    sent_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'messages'
+        ordering = ['sent_at', 'message_id']
+        constraints = [
+            make_check_constraint(
+                ~Q(sender=F('receiver')),
+                name='check_message_not_self',
+            )  # BR-07
+        ]
+
+    def clean(self):
+        if self.sender_id and self.receiver_id and self.sender_id == self.receiver_id:
+            raise ValidationError("A user cannot send a direct message to themselves (BR-07).")
+
+    def __str__(self):
+        return f"Message #{self.message_id}: {self.sender.full_name} -> {self.receiver.full_name}"
