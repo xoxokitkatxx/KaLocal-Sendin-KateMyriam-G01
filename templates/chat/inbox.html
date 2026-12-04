@@ -1,65 +1,63 @@
 {% extends 'base_app.html' %}
 {% load kalocal_tags %}
 {% block title %}Chatbox | KaLocal{% endblock %}
+{% block body_class %}kl-chat-page{% endblock %}
+{% block app_grid_class %}kl-app--chat{% endblock %}
 
 {% block content %}
-<section class="kl-card kl-pagehead">
-  <div>
-    <h1>Chatbox</h1>
-    <p style="margin:4px 0 0">Private messages with local vendors and buyers</p>
-  </div>
-    <div class="kl-chat-search">
-    <form method="get"
-          action="{% if active_partner %}{% url 'chat:thread' active_partner.pk %}{% else %}{% url 'chat:inbox' %}{% endif %}"
-          class="kl-row"
-          style="margin:0;gap:8px;flex-wrap:nowrap">
-      <label for="chat-user-search" style="margin:0;font-size:13px;white-space:nowrap">Search user:</label>
-      <input type="search"
-             id="chat-user-search"
-             name="q"
-             value="{{ search_query }}"
-             class="kl-input"
-             style="min-width:240px"
-             placeholder="Search by name, @username, or barangay..."
-             autocomplete="off">
-      <button type="submit" class="kl-btn kl-btn--blue kl-btn--sm">Search</button>
-      {% if search_query %}
-        <a href="{% if active_partner %}{% url 'chat:thread' active_partner.pk %}{% else %}{% url 'chat:inbox' %}{% endif %}"
-           class="kl-btn kl-btn--sm">Clear</a>
-      {% endif %}
-    </form>
+<div class="kl-chat-search kl-chat-searchbar">
+  <form method="get"
+        action="{% if active_partner %}{% url 'chat:thread' active_partner.pk %}{% else %}{% url 'chat:inbox' %}{% endif %}"
+        style="display:flex;gap:10px;align-items:center;margin:0">
+    <input type="search"
+           id="chat-user-search"
+           name="q"
+           value="{{ search_query }}"
+           class="kl-input"
+           style="flex:1"
+           placeholder="Search user by name or @username"
+           aria-label="Search user by name or @username"
+           autocomplete="off">
+    <button type="submit" class="kl-btn kl-btn--blue kl-btn--sm">Search</button>
+    {% if search_query %}
+      <a href="{% if active_partner %}{% url 'chat:thread' active_partner.pk %}{% else %}{% url 'chat:inbox' %}{% endif %}"
+         class="kl-btn kl-btn--sm">Clear</a>
+    {% endif %}
+    <button type="button" id="kl-chat-list-toggle" class="kl-btn kl-btn--sm kl-chat-toggle">
+      Chats
+    </button>
+  </form>
 
-    <div id="kl-user-results" class="kl-chat-results"{% if not search_query %} hidden{% endif %}>
-      {% for contact in search_results %}
-        <a href="{% url 'chat:thread' contact.pk %}"
-           class="kl-chat-result-item"
-           data-search="{{ contact.full_name|lower }} {{ contact.user.username|lower }} {{ contact.location.barangay_name|lower }}">
-          <span class="kl-avatar"
-                style="width:32px;height:32px;font-size:13px;background:{% if contact.role == 'VENDOR' %}var(--blue){% else %}var(--red){% endif %}"
-                aria-hidden="true">
-            {{ contact.full_name|initial }}
-          </span>
-          <div style="min-width:0;flex:1">
-            <div style="font-weight:800;font-size:14px">{{ contact.full_name }}</div>
-            <div style="font-size:12px;opacity:.75">
-              @{{ contact.user.username }} &middot;
-              {% if contact.role == 'VENDOR' %}Vendor{% else %}Consumer{% endif %} &middot;
-              {{ contact.location.barangay_name }}
-            </div>
+  <div id="kl-user-results" class="kl-chat-results"{% if not search_query %} hidden{% endif %}>
+    {% for contact in search_results %}
+      <a href="{% url 'chat:thread' contact.pk %}"
+         class="kl-chat-result-item"
+         data-search="{{ contact.full_name|lower }} {{ contact.user.username|lower }} {{ contact.location.barangay_name|lower }}">
+        <span class="kl-avatar"
+              style="width:32px;height:32px;font-size:13px;background:{% if contact.role == 'VENDOR' %}var(--blue){% else %}var(--red){% endif %}"
+              aria-hidden="true">
+          {{ contact.full_name|initial }}
+        </span>
+        <div style="min-width:0;flex:1">
+          <div style="font-weight:800;font-size:14px">{{ contact.full_name }}</div>
+          <div style="font-size:12px;opacity:.75">
+            @{{ contact.user.username }} &middot;
+            {% if contact.role == 'VENDOR' %}Vendor{% else %}Consumer{% endif %} &middot;
+            {{ contact.location.barangay_name }}
           </div>
-        </a>
-      {% endfor %}
-      <div id="kl-user-results-empty"
-           style="padding:12px 14px;font-size:13px;opacity:.75;text-align:center"{% if search_results %} hidden{% endif %}>
-        No matching users found.
-      </div>
+        </div>
+      </a>
+    {% endfor %}
+    <div id="kl-user-results-empty"
+         style="padding:12px 14px;font-size:13px;opacity:.75;text-align:center"{% if search_results %} hidden{% endif %}>
+      No matching users found.
     </div>
   </div>
-</section>
+</div>
 
-<section class="kl-card kl-chat">
-  <!-- Left column: Conversations list -->
-  <div style="border-right:1px solid var(--line);overflow-y:auto;max-height:600px">
+<section class="kl-card kl-chat-shell">
+  <!-- Left column: Conversations list (scrolls independently) -->
+  <div id="kl-chat-list" class="kl-chat-list{% if active_partner %} is-collapsed{% endif %}">
     {% for c in conversations %}
       <a href="{% url 'chat:thread' c.partner.pk %}"
          class="kl-chat-item{% if active_partner and c.partner.pk == active_partner.pk %} is-active{% endif %}">
@@ -74,19 +72,24 @@
             {{ c.preview|truncatechars:42 }}
           </div>
         </div>
+                {% if c.unread > 0 %}
+          <span class="kl-chat-unread" aria-label="{{ c.unread }} unread messages">
+            {{ c.unread_text }}
+          </span>
+        {% endif %}
       </a>
     {% empty %}
       <div style="padding:24px 16px;text-align:center;opacity:.75;font-size:14px">
         <p style="margin:0 0 8px;font-weight:800">No conversations yet</p>
-        <p style="margin:0">Use <strong>Search user</strong> above or click <strong>Message</strong> on any product or community post.</p>
+        <p style="margin:0">Search for a user above or click <strong>Message</strong> on any product or post.</p>
       </div>
     {% endfor %}
   </div>
 
   <!-- Right column: Active message thread -->
-  <div style="display:flex;flex-direction:column;justify-content:space-between;min-height:560px">
+  <div class="kl-chat-pane">
     {% if active_partner %}
-      <div style="padding:16px 20px;border-bottom:1px solid var(--line)">
+      <div style="padding:14px 20px;border-bottom:1px solid var(--line);flex:none">
         <div style="font-weight:800;font-size:17px">{{ active_partner.full_name }}</div>
         <div style="font-size:13px;opacity:.75">
           {% if active_partner.role == 'VENDOR' %}Vendor{% else %}Consumer{% endif %}
@@ -94,7 +97,7 @@
         </div>
       </div>
 
-      <div id="kl-chat-scroll" style="padding:20px;display:flex;flex-direction:column;gap:12px;flex:1;max-height:430px;overflow-y:auto">
+      <div id="kl-chat-scroll" class="kl-chat-scroll">
         {% for msg in thread %}
           <div style="display:flex;flex-direction:column;align-items:{% if msg.sender_id == profile.pk %}flex-end{% else %}flex-start{% endif %}">
             <div class="kl-bubble{% if msg.sender_id == profile.pk %} kl-bubble--me{% endif %}">{{ msg.body }}</div>
@@ -112,7 +115,7 @@
 
       <form method="post"
             action="{% url 'chat:thread' active_partner.pk %}"
-            style="padding:14px 20px;border-top:1px solid var(--line)"
+            style="padding:14px 20px;border-top:1px solid var(--line);flex:none"
             novalidate>
         {% csrf_token %}
         <div style="display:flex;gap:10px;align-items:center">
@@ -132,58 +135,10 @@
       <div style="margin:auto;text-align:center;padding:36px">
         <h2 style="font-size:28px;margin-bottom:8px">Select a conversation</h2>
         <p style="margin:0;opacity:.75;font-weight:700">
-          Use the <strong>Search user</strong> bar above, or click <strong>Message Vendor</strong> on any product card.
+          Search for a vendor or consumer above, or click <strong>Message Vendor</strong> on any product card.
         </p>
       </div>
     {% endif %}
   </div>
 </section>
-
-<p style="font-size:13px;opacity:.75;margin-top:10px">
-  Prototype note: simulated vendors do not send automatic replies.
-</p>
-{% endblock %}
-
-{% block extra_js %}
-<script>
-  (function () {
-    const scrollEl = document.getElementById('kl-chat-scroll');
-    if (scrollEl) scrollEl.scrollTop = scrollEl.scrollHeight;
-
-    const input = document.getElementById('chat-user-search');
-    const resultsBox = document.getElementById('kl-user-results');
-    const emptyEl = document.getElementById('kl-user-results-empty');
-    const searchWrap = document.querySelector('.kl-chat-search');
-    if (!input || !resultsBox) return;
-
-    const items = Array.from(resultsBox.querySelectorAll('.kl-chat-result-item'));
-
-    function filterUsers() {
-      const term = input.value.trim().toLowerCase();
-      if (!term) {
-        resultsBox.hidden = true;
-        return;
-      }
-      let visibleCount = 0;
-      items.forEach(function (item) {
-        const haystack = item.dataset.search || '';
-        const match = haystack.indexOf(term) !== -1;
-        item.style.display = match ? '' : 'none';
-        if (match) visibleCount++;
-      });
-      if (emptyEl) emptyEl.hidden = visibleCount > 0;
-      resultsBox.hidden = false;
-    }
-
-    input.addEventListener('input', filterUsers);
-    input.addEventListener('focus', function () {
-      if (input.value.trim()) filterUsers();
-    });
-    document.addEventListener('click', function (e) {
-      if (searchWrap && !searchWrap.contains(e.target)) {
-        resultsBox.hidden = true;
-      }
-    });
-  })();
-</script>
 {% endblock %}

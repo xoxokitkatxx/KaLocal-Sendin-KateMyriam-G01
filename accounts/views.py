@@ -9,8 +9,9 @@ from django.utils import timezone
 from .models import UserProfile, Location, Product, CommunityPost, Message
 from .forms import (KaLocalRegistrationForm, UserProfileUpdateForm, ProductForm, CommunityPostForm, MessageForm, )
 from django.db import transaction
-from django.db.models import Q
-from django.views.decorators.http import require_POST
+from django.db.models import Q, Count
+from django.views.decorators.http import require_GET, require_POST
+from django.http import JsonResponse
 
 def _get_or_create_user_profile(user):
     """Helper to safely fetch or create a profile (e.g., for superusers)."""
@@ -421,6 +422,25 @@ def chat_inbox_view(request, partner_id=None):
             'last_sent_at': None,
         })
 
+    # Mark incoming messages from the opened conversation as read
+    if active_partner is not None:
+        Message.objects.filter(
+            sender=active_partner,
+            receiver=profile,
+            is_read=False,
+        ).update(is_read=True)
+            # Count remaining unread incoming messages per sender (1 grouped query)
+    unread_rows = (
+        Message.objects.filter(receiver=profile, is_read=False)
+        .values('sender_id')
+        .annotate(total=Count('message_id'))
+    )
+    unread_by_sender = {row['sender_id']: row['total'] for row in unread_rows}
+    for convo in conversations:
+        count = unread_by_sender.get(convo['partner'].pk, 0)
+        convo['unread'] = count
+        convo['unread_text'] = '9+' if count > 9 else (str(count) if count > 0 else '')
+
     # 3. Handle sending a new message (POST only + PRG redirect)
     if request.method == 'POST':
         if active_partner is None:
@@ -476,6 +496,16 @@ def chat_inbox_view(request, partner_id=None):
         'search_query': search_query,
         'search_results': search_results,
     })
+
+@login_required
+@require_GET
+def chat_unread_count_view(request):
+    count = (
+        Message.objects.filter(receiver__user=request.user, is_read=False)
+        .exclude(sender__user=request.user)
+        .count()
+    )
+    return JsonResponse({'count': count})
 
 @login_required
 def top_vendors_view(request):
