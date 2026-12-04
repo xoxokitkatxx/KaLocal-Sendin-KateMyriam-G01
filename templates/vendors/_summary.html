@@ -1,0 +1,125 @@
+{% load kalocal_tags %}
+<div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;padding-right:42px">
+  <div class="kl-vpic kl-vpic--lg {{ vendor.pk|vendor_pic_color_class }}">
+    {% if vendor.profile_photo %}
+      <img src="{{ vendor.profile_photo.url }}" alt="{{ vendor.full_name }}">
+    {% else %}
+      <span aria-hidden="true">{{ vendor.full_name|initial }}</span>
+    {% endif %}
+  </div>
+
+  <div style="flex:1;min-width:200px">
+    <h2 id="vendorModalTitle" style="font-size:32px;line-height:1.15;margin:0 0 8px">
+      {{ vendor.full_name }}
+    </h2>
+
+    <div>
+      <span class="{{ vendor.primary_category|category_tag_class }}">
+        {{ vendor.primary_category|category_label }}
+      </span>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;font-size:14px">
+      <span style="display:inline-flex;align-items:center;gap:5px;font-weight:700">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C8202B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+          <circle cx="12" cy="10" r="3"/>
+        </svg>
+        <span>{{ vendor.location.barangay_name }}, {{ vendor.location.city }}</span>
+      </span>
+      <a href="{{ maps_url }}"
+         target="_blank"
+         rel="noopener noreferrer"
+         class="kl-btn kl-btn--sm"
+         style="min-height:32px;padding:4px 14px;font-size:13px">
+        View Location
+      </a>
+    </div>
+  </div>
+</div>
+
+<p style="margin:18px 0 0;font-size:15px;line-height:1.5">
+  {% if vendor.bio %}
+    {{ vendor.bio }}
+  {% else %}
+    <span style="opacity:.7">This vendor hasn&rsquo;t added a bio yet.</span>
+  {% endif %}
+</p>
+
+<div class="kl-tiles" style="margin-top:16px">
+  <div class="kl-tile">
+    <div class="kl-tile-num">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="#C8202B" aria-hidden="true">
+        <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+      </svg>
+      <span>{{ vendor.total_likes|format_count }}</span>
+    </div>
+    <div class="kl-tile-label">Total likes from products</div>
+  </div>
+
+  <div class="kl-tile">
+    <div class="kl-tile-num">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0B2A6F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/>
+        <line x1="3" y1="6" x2="21" y2="6"/>
+        <path d="M16 10a4 4 0 0 1-8 0"/>
+      </svg>
+      <span>{{ vendor.active_count|format_count }}</span>
+    </div>
+    <div class="kl-tile-label">Active listings</div>
+  </div>
+</div>
+
+<h3 style="font-size:24px;margin:20px 0 10px">Top 5 Products</h3>
+
+{% if top_products %}
+  <div class="kl-top5" tabindex="0" aria-label="Top 5 products, scroll to see all five">
+    {% for product in top_products %}
+      <div class="kl-top5-row">
+        <span style="width:28px;height:28px;border-radius:50%;background:var(--blue);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;flex:none">
+          {{ forloop.counter }}
+        </span>
+
+        <div class="kl-thumb-sm">
+          {% if product.image %}
+            <img src="{{ product.image.url }}" alt="{{ product.name }}">
+          {% else %}
+            <span>No Image</span>
+          {% endif %}
+        </div>
+
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+            {{ product.name }}
+          </div>
+          <div style="font:400 20px/1.1 Lobster,cursive;color:var(--red)">
+            &#8369;{{ product.price|floatformat:2 }}
+          </div>
+        </div>
+
+        <div style="display:inline-flex;align-items:center;gap:5px;font-weight:800;font-size:14px;flex:none">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="#C8202B" aria-hidden="true">
+            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+          </svg>
+          <span>{{ product.like_count|format_count }}</span>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+
+  {% if top_products|length > 3 %}
+    <p style="font-size:12px;opacity:.7;margin:8px 0 0;font-weight:700">
+      Scroll to see all 5 products
+    </p>
+  {% endif %}
+{% else %}
+  <p style="margin:0;opacity:.75;font-size:14px;font-weight:700">
+    No active products yet.
+  </p>
+{% endif %}
+
+<div style="margin-top:20px">
+  <a href="{% url 'vendors:detail' vendor.pk %}" class="kl-btn kl-btn--blue kl-btn--block">
+    View Profile
+  </a>
+</div>
