@@ -156,3 +156,7 @@ a:focus-visible,.kl-btn:focus-visible,.kl-tab:focus-visible,.kl-cat:focus-visibl
 @media(max-width:900px){.kl-vgrid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:600px){.kl-vgrid{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.kl-vcard{transition:none}.kl-vcard:hover{transform:none}}
+
+.kl-modal-close{position:absolute;top:16px;right:16px;z-index:3;width:36px;height:36px;border-radius:50%;border:1.5px solid var(--line);background:#fff;color:var(--navy);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background .15s}
+.kl-modal-close:hover{background:var(--sun-tint)}
+.kl-modal-close:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
