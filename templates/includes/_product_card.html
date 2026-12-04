@@ -40,6 +40,10 @@
         {{ product.description|truncatechars:85 }}
       </p>
     {% endif %}
-    <a href="{% url 'chat:inbox' %}" class="kl-btn kl-btn--block kl-btn--sm">Message Vendor</a>
+        {% if not is_sample and product.vendor.pk != profile.pk %}
+      <a href="{% url 'chat:thread' product.vendor.pk %}" class="kl-btn kl-btn--block kl-btn--sm">Message Vendor</a>
+    {% elif is_sample %}
+      <a href="{% url 'chat:inbox' %}" class="kl-btn kl-btn--block kl-btn--sm">Message Vendor</a>
+    {% endif %}
   </div>
 </article>

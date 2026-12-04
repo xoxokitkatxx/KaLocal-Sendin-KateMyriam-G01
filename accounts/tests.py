@@ -2,7 +2,8 @@ from django.test import TestCase
 from django.contrib.auth.models import User
 from uuid import uuid4
 from django.urls import reverse
-from .models import Location, Product, UserProfile, CommunityPost
+from django.db import IntegrityError
+from .models import Location, Product, UserProfile, CommunityPost, Message
 
 
 class DashboardTests(TestCase):
@@ -310,3 +311,204 @@ class CommunityFeedTests(TestCase):
         response = self.client.post(reverse('community:post_delete', args=[self.vendor_post.pk]))
         self.assertEqual(response.status_code, 404)
         self.assertTrue(CommunityPost.objects.filter(pk=self.vendor_post.pk).exists())
+
+class DirectMessagingTests(TestCase):
+    def setUp(self):
+        self.suffix = uuid4().hex
+        self.apas = Location.objects.create(
+            barangay_name=f'Apas-DM-{self.suffix}', city='Cebu City'
+        )
+        self.lahug = Location.objects.create(
+            barangay_name=f'Lahug-DM-{self.suffix}', city='Cebu City'
+        )
+
+        self.vendor_user = User.objects.create_user(
+            username=f'dm_vendor_{self.suffix}', password='Password123!'
+        )
+        self.vendor_profile = UserProfile.objects.create(
+            user=self.vendor_user,
+            full_name='Nanay Maria',
+            email=f'dm_vendor_{self.suffix}@example.com',
+            role=UserProfile.ROLE_VENDOR,
+            location=self.apas,
+        )
+
+        self.consumer_user = User.objects.create_user(
+            username=f'dm_consumer_{self.suffix}', password='Password123!'
+        )
+        self.consumer_profile = UserProfile.objects.create(
+            user=self.consumer_user,
+            full_name='Kit Kaon',
+            email=f'dm_consumer_{self.suffix}@example.com',
+            role=UserProfile.ROLE_CONSUMER,
+            location=self.lahug,
+        )
+
+        self.other_consumer_user = User.objects.create_user(
+            username=f'dm_other_{self.suffix}', password='Password123!'
+        )
+        self.other_consumer_profile = UserProfile.objects.create(
+            user=self.other_consumer_user,
+            full_name='Other Buyer',
+            email=f'dm_other_{self.suffix}@example.com',
+            role=UserProfile.ROLE_CONSUMER,
+            location=self.lahug,
+        )
+
+    def test_chat_inbox_requires_login(self):
+        response = self.client.get(reverse('chat:inbox'))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('/login/', response.url)
+
+    def test_send_message_valid(self):
+        self.client.force_login(self.consumer_user)
+        response = self.client.post(
+            reverse('chat:thread', args=[self.vendor_profile.pk]),
+            {'body': 'Good day! Is the ngohiong still available today?'},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(
+            Message.objects.filter(
+                sender=self.consumer_profile,
+                receiver=self.vendor_profile,
+                body='Good day! Is the ngohiong still available today?',
+            ).exists()
+        )
+
+    def test_send_message_blank_rejected(self):
+        self.client.force_login(self.consumer_user)
+        response = self.client.post(
+            reverse('chat:thread', args=[self.vendor_profile.pk]),
+            {'body': '    '},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFormError(response.context['form'], 'body', 'Message cannot be empty.')
+        self.assertEqual(Message.objects.count(), 0)
+
+    def test_send_message_over_max_length_rejected(self):
+        self.client.force_login(self.consumer_user)
+        response = self.client.post(
+            reverse('chat:thread', args=[self.vendor_profile.pk]),
+            {'body': 'x' * 1001},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFormError(
+            response.context['form'],
+            'body',
+            'Message cannot exceed 1,000 characters.',
+        )
+        self.assertEqual(Message.objects.count(), 0)
+
+    def test_cannot_message_self_view_br07(self):
+        self.client.force_login(self.consumer_user)
+        response = self.client.post(
+            reverse('chat:thread', args=[self.consumer_profile.pk]),
+            {'body': 'Talking to myself'},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertRedirects(response, reverse('chat:inbox'))
+        self.assertEqual(Message.objects.count(), 0)
+
+    def test_cannot_message_self_db_constraint_br07(self):
+        with self.assertRaises(IntegrityError):
+            Message.objects.create(
+                sender=self.consumer_profile,
+                receiver=self.consumer_profile,
+                body='Bypass attempt',
+            )
+
+    def test_invalid_partner_id_returns_404(self):
+        self.client.force_login(self.consumer_user)
+        response = self.client.get(reverse('chat:thread', args=[999999]))
+        self.assertEqual(response.status_code, 404)
+
+    def test_private_thread_isolation(self):
+        Message.objects.create(
+            sender=self.consumer_profile,
+            receiver=self.vendor_profile,
+            body='Secret price negotiation',
+        )
+        self.client.force_login(self.other_consumer_user)
+        response = self.client.get(reverse('chat:thread', args=[self.vendor_profile.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'Secret price negotiation')
+
+    def test_two_way_conversation_displays_for_both_users(self):
+        Message.objects.create(
+            sender=self.consumer_profile,
+            receiver=self.vendor_profile,
+            body='Do you have mangoes?',
+        )
+        Message.objects.create(
+            sender=self.vendor_profile,
+            receiver=self.consumer_profile,
+            body='Yes po! Ready by 3 pm.',
+        )
+
+        self.client.force_login(self.vendor_user)
+        response = self.client.get(reverse('chat:inbox'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Kit Kaon')
+        self.assertContains(response, 'Do you have mangoes?')
+        self.assertContains(response, 'Yes po! Ready by 3 pm.')
+
+    def test_search_user_filters_by_name_and_excludes_self(self):
+        self.client.force_login(self.consumer_user)
+
+        res_match = self.client.get(reverse('chat:inbox'), {'q': 'Nanay'})
+        self.assertEqual(res_match.status_code, 200)
+        results = list(res_match.context['search_results'])
+        self.assertIn(self.vendor_profile, results)
+        self.assertNotIn(self.other_consumer_profile, results)
+
+        # BR-07: Searching your own name should never include yourself
+        res_self = self.client.get(reverse('chat:inbox'), {'q': 'Kit Kaon'})
+        self.assertNotIn(self.consumer_profile, list(res_self.context['search_results']))
+        
+class NoCacheAuthenticatedMiddlewareTests(TestCase):
+    def setUp(self):
+        self.suffix = uuid4().hex
+        self.location = Location.objects.create(
+            barangay_name=f'Apas-{self.suffix}',
+            city='Cebu City',
+        )
+        username = f'cacheuser-{self.suffix}'
+        self.user = User.objects.create_user(username=username, password='test-password')
+        self.profile = UserProfile.objects.create(
+            user=self.user,
+            full_name=username.title(),
+            email=f'{username}@example.com',
+            role=UserProfile.ROLE_CONSUMER,
+            location=self.location,
+        )
+
+    def test_authenticated_pages_include_no_store_headers(self):
+        self.client.force_login(self.user)
+        for url_name in ('dashboard', 'profile', 'community:feed', 'chat:inbox'):
+            response = self.client.get(reverse(url_name))
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(
+                response['Cache-Control'],
+                'no-store, no-cache, must-revalidate, max-age=0',
+            )
+            self.assertEqual(response['Pragma'], 'no-cache')
+            self.assertEqual(response['Expires'], '0')
+
+    def test_public_login_page_is_not_forced_no_store(self):
+        response = self.client.get(reverse('login'))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('no-store', response.get('Cache-Control', ''))
+
+    def test_logout_clears_session_and_sets_no_store_headers(self):
+        self.client.force_login(self.user)
+        response = self.client.post(reverse('logout'))
+        self.assertEqual(response.status_code, 302)
+        self.assertRedirects(response, reverse('login'))
+        self.assertEqual(
+            response['Cache-Control'],
+            'no-store, no-cache, must-revalidate, max-age=0',
+        )
+
+        dashboard_response = self.client.get(reverse('dashboard'))
+        self.assertEqual(dashboard_response.status_code, 302)
+        self.assertIn(reverse('login'), dashboard_response['Location'])

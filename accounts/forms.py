@@ -2,7 +2,7 @@ from django import forms
 from django.contrib.auth.models import User
 from django.contrib.auth.forms import UserCreationForm
 from django.db import transaction
-from .models import UserProfile, Location, Product, CommunityPost
+from .models import UserProfile, Location, Product, CommunityPost, Message
 
 
 
@@ -184,3 +184,29 @@ class CommunityPostForm(forms.ModelForm):
         if len(content) > 1000:
             raise forms.ValidationError("Post content cannot exceed 1,000 characters.")
         return content
+
+class MessageForm(forms.ModelForm):
+    class Meta:
+        model = Message
+        fields = ['body']
+        widgets = {
+            'body': forms.TextInput(attrs={
+                'id': 'chat-msg',
+                'class': 'kl-input',
+                'placeholder': 'Type a message...',
+                'autocomplete': 'off',
+            })
+        }
+        error_messages = {
+            'body': {
+                'required': 'Message cannot be empty.',
+            }
+        }
+
+    def clean_body(self):
+        body = self.cleaned_data.get('body', '').strip()
+        if not body:
+            raise forms.ValidationError("Message cannot be empty.")
+        if len(body) > 1000:
+            raise forms.ValidationError("Message cannot exceed 1,000 characters.")
+        return body
