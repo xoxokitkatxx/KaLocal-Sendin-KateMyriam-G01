@@ -24,7 +24,11 @@ chat_patterns = (
 )
 
 vendors_patterns = (
-    [path('top/', account_views.top_vendors_view, name='top')],
+    [
+        path('top/', account_views.top_vendors_view, name='top'),
+        path('<int:pk>/summary/', account_views.vendor_summary_view, name='summary'),
+        path('<int:pk>/', account_views.vendor_detail_view, name='detail'),
+    ],
     'vendors',
 )
 

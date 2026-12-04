@@ -12,6 +12,17 @@ from django.db import transaction
 from django.db.models import Q, Count
 from django.views.decorators.http import require_GET, require_POST
 from django.http import JsonResponse
+from django.db.models import Q
+from django.views.decorators.http import require_POST
+from django.core.paginator import Paginator
+from django.views.decorators.http import require_GET, require_POST
+from .selectors import (
+    build_google_maps_url,
+    get_top_vendors,
+    get_vendor_active_products,
+    get_vendor_top_products,
+    get_vendor_with_stats,
+)
 
 def _get_or_create_user_profile(user):
     """Helper to safely fetch or create a profile (e.g., for superusers)."""
@@ -510,14 +521,48 @@ def chat_unread_count_view(request):
 @login_required
 def top_vendors_view(request):
     profile = _get_or_create_user_profile(request.user)
-    rankings = [
-        {'rank': 1, 'name': "Nanay Maria's Lutong Bahay", 'category': 'Local Food', 'barangay': profile.location.barangay_name, 'count': 14, 'pct': 90, 'bg': 'var(--yellow)', 'fg': 'var(--navy)'},
-        {'rank': 2, 'name': "Kuya Ben's Talipapa Stall", 'category': 'Fresh Produce', 'barangay': profile.location.barangay_name, 'count': 11, 'pct': 70, 'bg': 'var(--blue)', 'fg': '#fff'},
-        {'rank': 3, 'name': 'J&K Neighborhood Mini Mart', 'category': 'Sari-Sari Essentials', 'barangay': profile.location.barangay_name, 'count': 9, 'pct': 58, 'bg': 'var(--red)', 'fg': '#fff'},
-        {'rank': 4, 'name': 'Tindahan ni Aling Rosa', 'category': 'Sari-Sari', 'barangay': profile.location.barangay_name, 'count': 6, 'pct': 38, 'bg': 'var(--orange)', 'fg': 'var(--navy)'},
-        {'rank': 5, 'name': 'Lahug Handmade Crafts', 'category': 'Crafts', 'barangay': profile.location.barangay_name, 'count': 4, 'pct': 26, 'bg': 'var(--navy)', 'fg': '#fff'},
-    ]
+    barangays = Location.objects.all()
+
+    selected_barangay = profile.location
+    barangay_param = request.GET.get('barangay', '').strip()
+    if barangay_param.isdecimal():
+        matched = Location.objects.filter(pk=int(barangay_param)).first()
+        if matched:
+            selected_barangay = matched
+
+    vendors_qs = get_top_vendors(selected_barangay.pk)
+    paginator = Paginator(vendors_qs, 9)
+    page_obj = paginator.get_page(request.GET.get('page'))
+
     return render(request, 'vendors/top.html', {
         'profile': profile,
-        'rankings': rankings,
+        'barangay': selected_barangay,
+        'barangays': barangays,
+        'page_obj': page_obj,
+    })
+
+
+@login_required
+@require_GET
+def vendor_summary_view(request, pk):
+    vendor = get_vendor_with_stats(pk)
+    top_products = list(get_vendor_top_products(vendor, limit=5))
+    return render(request, 'vendors/_summary.html', {
+        'vendor': vendor,
+        'top_products': top_products,
+        'maps_url': build_google_maps_url(vendor.location),
+    })
+
+
+@login_required
+@require_GET
+def vendor_detail_view(request, pk):
+    profile = _get_or_create_user_profile(request.user)
+    vendor = get_vendor_with_stats(pk)
+    products = get_vendor_active_products(vendor)
+    return render(request, 'vendors/detail.html', {
+        'profile': profile,
+        'vendor': vendor,
+        'products': products,
+        'maps_url': build_google_maps_url(vendor.location),
     })

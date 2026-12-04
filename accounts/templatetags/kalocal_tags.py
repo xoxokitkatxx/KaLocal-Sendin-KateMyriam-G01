@@ -33,3 +33,42 @@ def first_name(name):
     if not name:
         return 'KaLocal'
     return str(name).strip().split()[0]
+
+CATEGORY_LABELS = {
+    'FOOD': 'Cooked Food & Delicacies',
+    'PRODUCE': 'Fresh Produce',
+    'GROCERY': 'Sari-Sari & Groceries',
+    'SERVICES': 'Home Services',
+    'OTHER': 'Other',
+}
+
+VENDOR_PIC_COLOR_CLASSES = {
+    0: '',               # red / white (default .kl-vpic)
+    1: 'kl-vpic--c1',    # blue / white
+    2: 'kl-vpic--c2',    # orange / navy
+    3: 'kl-vpic--c3',    # yellow / navy
+    4: 'kl-vpic--c4',    # navy / white
+}
+
+
+@register.filter
+def category_label(category):
+    if not category:
+        return 'Local Vendor'
+    return CATEGORY_LABELS.get(category, category)
+
+
+@register.filter
+def vendor_pic_color_class(vendor_id):
+    try:
+        return VENDOR_PIC_COLOR_CLASSES[int(vendor_id) % 5]
+    except (TypeError, ValueError):
+        return ''
+
+
+@register.filter
+def format_count(value):
+    try:
+        return f"{int(value):,}"
+    except (TypeError, ValueError):
+        return '0'
