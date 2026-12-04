@@ -1,0 +1,51 @@
+{% load kalocal_tags %}
+<button type="button"
+        class="kl-vcard"
+        data-summary-url="{% url 'vendors:summary' vendor.pk %}">
+  <div class="kl-vpic {{ vendor.pk|vendor_pic_color_class }}">
+    <span class="kl-rank-chip">#{{ rank }}</span>
+    {% if vendor.profile_photo %}
+      <img src="{{ vendor.profile_photo.url }}" alt="{{ vendor.full_name }}">
+    {% else %}
+      <span aria-hidden="true">{{ vendor.full_name|initial }}</span>
+    {% endif %}
+  </div>
+
+  <div class="kl-vname">{{ vendor.full_name }}</div>
+
+  <div>
+    <span class="{{ vendor.primary_category|category_tag_class }}">
+      {{ vendor.primary_category|category_label }}
+    </span>
+  </div>
+
+  <div style="font-size:13px;opacity:.8;margin-top:6px">
+    {{ vendor.location.barangay_name }}, {{ vendor.location.city }}
+  </div>
+
+  <div class="kl-tiles">
+    <div class="kl-tile">
+      <div class="kl-tile-num">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="#C8202B" aria-hidden="true">
+          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+        </svg>
+        <span>{{ vendor.total_likes|format_count }}</span>
+      </div>
+      <div class="kl-tile-label">Likes received</div>
+    </div>
+
+    <div class="kl-tile">
+      <div class="kl-tile-num">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0B2A6F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/>
+          <line x1="3" y1="6" x2="21" y2="6"/>
+          <path d="M16 10a4 4 0 0 1-8 0"/>
+        </svg>
+        <span>{{ vendor.active_count|format_count }}</span>
+      </div>
+      <div class="kl-tile-label">Active listings</div>
+    </div>
+  </div>
+
+  <div class="kl-vhint">View summary &rarr;</div>
+</button>
