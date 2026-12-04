@@ -6,11 +6,23 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.utils import timezone
-from .models import UserProfile, Location, Product, CommunityPost
-from .forms import KaLocalRegistrationForm, UserProfileUpdateForm, ProductForm, CommunityPostForm
+from .models import UserProfile, Location, Product, CommunityPost, Message
+from .forms import (KaLocalRegistrationForm, UserProfileUpdateForm, ProductForm, CommunityPostForm, MessageForm, )
 from django.db import transaction
+from django.db.models import Q, Count
+from django.views.decorators.http import require_GET, require_POST
+from django.http import JsonResponse
 from django.db.models import Q
 from django.views.decorators.http import require_POST
+from django.core.paginator import Paginator
+from django.views.decorators.http import require_GET, require_POST
+from .selectors import (
+    build_google_maps_url,
+    get_top_vendors,
+    get_vendor_active_products,
+    get_vendor_top_products,
+    get_vendor_with_stats,
+)
 
 def _get_or_create_user_profile(user):
     """Helper to safely fetch or create a profile (e.g., for superusers)."""
@@ -376,36 +388,181 @@ def community_post_delete_view(request, pk):
         'post': post,
     })
 @login_required
-def chat_inbox_view(request):
+def chat_inbox_view(request, partner_id=None):
     profile = _get_or_create_user_profile(request.user)
-    conversations = [
-        {'id': 1, 'name': "Nanay Maria's Lutong Bahay", 'role': 'Vendor', 'barangay': profile.location.barangay_name, 'preview': 'Reserved po, thank you!', 'active': True},
-        {'id': 2, 'name': "Kuya Ben's Talipapa Stall", 'role': 'Vendor', 'barangay': profile.location.barangay_name, 'preview': 'Mangoes available', 'active': False},
-        {'id': 3, 'name': 'J&K Neighborhood Mini Mart', 'role': 'Vendor', 'barangay': profile.location.barangay_name, 'preview': 'Gallon refill ₱35', 'active': False},
-    ]
-    thread = [
-        {'mine': True, 'text': 'Good day! Is the ngohiong still available today?'},
-        {'mine': False, 'text': 'Yes po! Ready by 3 pm. How many would you like?'},
-        {'mine': True, 'text': 'Please reserve 6 pieces.'},
-    ]
+
+    # 1. Build the user's conversation sidebar (most recent message per partner, 1 query)
+    all_user_messages = (
+        Message.objects.filter(Q(sender=profile) | Q(receiver=profile))
+        .select_related('sender', 'sender__location', 'receiver', 'receiver__location')
+        .order_by('-sent_at', '-message_id')
+    )
+
+    conversations = []
+    seen_partner_ids = set()
+    for msg in all_user_messages:
+        other = msg.receiver if msg.sender_id == profile.pk else msg.sender
+        if other.pk not in seen_partner_ids:
+            seen_partner_ids.add(other.pk)
+            conversations.append({
+                'partner': other,
+                'preview': msg.body,
+                'last_sent_at': msg.sent_at,
+            })
+
+    # 2. Resolve the active conversation partner
+    active_partner = None
+    if partner_id is not None:
+        # BR-07: Prevent self-messaging
+        if partner_id == profile.pk:
+            messages.error(request, "You cannot send a direct message to yourself (BR-07).")
+            return redirect('chat:inbox')
+        # PD3 Hardening: invalid partner IDs return 404 instead of crashing
+        active_partner = get_object_or_404(
+            UserProfile.objects.select_related('location'),
+            pk=partner_id,
+        )
+    elif conversations:
+        active_partner = conversations[0]['partner']
+
+    # If starting a brand-new conversation (e.g., clicked "Message Vendor"), show them at the top
+    if active_partner and active_partner.pk not in seen_partner_ids:
+        conversations.insert(0, {
+            'partner': active_partner,
+            'preview': 'Start a conversation...',
+            'last_sent_at': None,
+        })
+
+    # Mark incoming messages from the opened conversation as read
+    if active_partner is not None:
+        Message.objects.filter(
+            sender=active_partner,
+            receiver=profile,
+            is_read=False,
+        ).update(is_read=True)
+            # Count remaining unread incoming messages per sender (1 grouped query)
+    unread_rows = (
+        Message.objects.filter(receiver=profile, is_read=False)
+        .values('sender_id')
+        .annotate(total=Count('message_id'))
+    )
+    unread_by_sender = {row['sender_id']: row['total'] for row in unread_rows}
+    for convo in conversations:
+        count = unread_by_sender.get(convo['partner'].pk, 0)
+        convo['unread'] = count
+        convo['unread_text'] = '9+' if count > 9 else (str(count) if count > 0 else '')
+
+    # 3. Handle sending a new message (POST only + PRG redirect)
+    if request.method == 'POST':
+        if active_partner is None:
+            messages.error(request, "Please select a recipient before sending a message.")
+            return redirect('chat:inbox')
+
+        form = MessageForm(request.POST)
+        if form.is_valid():
+            with transaction.atomic():
+                new_msg = form.save(commit=False)
+                new_msg.sender = profile          # BR-06: server-side sender binding
+                new_msg.receiver = active_partner  # BR-06: validated recipient
+                new_msg.save()
+            return redirect('chat:thread', partner_id=active_partner.pk)
+        messages.error(request, "Please fix the error below before sending.")
+    else:
+        form = MessageForm()
+
+    # 4. Load private message thread strictly between logged-in user and active_partner
+    thread = []
+    if active_partner is not None:
+        thread = (
+            Message.objects.filter(
+                Q(sender=profile, receiver=active_partner)
+                | Q(sender=active_partner, receiver=profile)
+            )
+            .select_related('sender', 'receiver')
+            .order_by('sent_at', 'message_id')
+        )
+
+        # 5. Search users by full name, username, or barangay (always excluding self per BR-07)
+    search_query = request.GET.get('q', '').strip()
+    contacts_qs = (
+        UserProfile.objects.exclude(pk=profile.pk)
+        .select_related('location', 'user')
+        .order_by('full_name')
+    )
+    if search_query:
+        search_results = contacts_qs.filter(
+            Q(full_name__icontains=search_query)
+            | Q(user__username__icontains=search_query)
+            | Q(location__barangay_name__icontains=search_query)
+        )
+    else:
+        search_results = contacts_qs
+
     return render(request, 'chat/inbox.html', {
         'profile': profile,
         'conversations': conversations,
+        'active_partner': active_partner,
         'thread': thread,
+        'form': form,
+        'search_query': search_query,
+        'search_results': search_results,
     })
 
+@login_required
+@require_GET
+def chat_unread_count_view(request):
+    count = (
+        Message.objects.filter(receiver__user=request.user, is_read=False)
+        .exclude(sender__user=request.user)
+        .count()
+    )
+    return JsonResponse({'count': count})
 
 @login_required
 def top_vendors_view(request):
     profile = _get_or_create_user_profile(request.user)
-    rankings = [
-        {'rank': 1, 'name': "Nanay Maria's Lutong Bahay", 'category': 'Local Food', 'barangay': profile.location.barangay_name, 'count': 14, 'pct': 90, 'bg': 'var(--yellow)', 'fg': 'var(--navy)'},
-        {'rank': 2, 'name': "Kuya Ben's Talipapa Stall", 'category': 'Fresh Produce', 'barangay': profile.location.barangay_name, 'count': 11, 'pct': 70, 'bg': 'var(--blue)', 'fg': '#fff'},
-        {'rank': 3, 'name': 'J&K Neighborhood Mini Mart', 'category': 'Sari-Sari Essentials', 'barangay': profile.location.barangay_name, 'count': 9, 'pct': 58, 'bg': 'var(--red)', 'fg': '#fff'},
-        {'rank': 4, 'name': 'Tindahan ni Aling Rosa', 'category': 'Sari-Sari', 'barangay': profile.location.barangay_name, 'count': 6, 'pct': 38, 'bg': 'var(--orange)', 'fg': 'var(--navy)'},
-        {'rank': 5, 'name': 'Lahug Handmade Crafts', 'category': 'Crafts', 'barangay': profile.location.barangay_name, 'count': 4, 'pct': 26, 'bg': 'var(--navy)', 'fg': '#fff'},
-    ]
+    barangays = Location.objects.all()
+
+    selected_barangay = profile.location
+    barangay_param = request.GET.get('barangay', '').strip()
+    if barangay_param.isdecimal():
+        matched = Location.objects.filter(pk=int(barangay_param)).first()
+        if matched:
+            selected_barangay = matched
+
+    vendors_qs = get_top_vendors(selected_barangay.pk)
+    paginator = Paginator(vendors_qs, 9)
+    page_obj = paginator.get_page(request.GET.get('page'))
+
     return render(request, 'vendors/top.html', {
         'profile': profile,
-        'rankings': rankings,
+        'barangay': selected_barangay,
+        'barangays': barangays,
+        'page_obj': page_obj,
+    })
+
+
+@login_required
+@require_GET
+def vendor_summary_view(request, pk):
+    vendor = get_vendor_with_stats(pk)
+    top_products = list(get_vendor_top_products(vendor, limit=5))
+    return render(request, 'vendors/_summary.html', {
+        'vendor': vendor,
+        'top_products': top_products,
+        'maps_url': build_google_maps_url(vendor.location),
+    })
+
+
+@login_required
+@require_GET
+def vendor_detail_view(request, pk):
+    profile = _get_or_create_user_profile(request.user)
+    vendor = get_vendor_with_stats(pk)
+    products = get_vendor_active_products(vendor)
+    return render(request, 'vendors/detail.html', {
+        'profile': profile,
+        'vendor': vendor,
+        'products': products,
+        'maps_url': build_google_maps_url(vendor.location),
     })

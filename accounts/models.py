@@ -1,7 +1,8 @@
 import django
 from django.db import models
 from django.contrib.auth.models import User
-from django.db.models import Q
+from django.db.models import Q, F
+from django.core.exceptions import ValidationError
 from decimal import Decimal
 from django.core.validators import MinValueValidator
 
@@ -52,7 +53,9 @@ class UserProfile(models.Model):
     role = models.CharField(max_length=15, choices=ROLE_CHOICES)  # BR-02
     contact_number = models.CharField(max_length=20, blank=True, null=True)
     bio = models.TextField(blank=True, null=True)
+    profile_photo = models.ImageField(upload_to='profile_photos/', blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
 
     class Meta:
         db_table = 'user_profiles'
@@ -90,7 +93,8 @@ class Product(models.Model):
             validators=[MinValueValidator(Decimal('0.01'))]
         )
     category = models.CharField(max_length=20, choices=CATEGORY_CHOICES, default='OTHER')
-    image = models.ImageField(upload_to='product_images/', blank=True, null=True) # <-- ADD THIS LINE
+    image = models.ImageField(upload_to='product_images/', blank=True, null=True)
+    harvest_date = models.DateField(blank=True, null=True)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -124,3 +128,81 @@ class CommunityPost(models.Model):
 
     def __str__(self):
         return f"Post #{self.post_id} by {self.author.full_name}"
+
+
+class Message(models.Model):
+    message_id = models.AutoField(primary_key=True)
+    sender = models.ForeignKey(
+        UserProfile,
+        on_delete=models.CASCADE,
+        db_column='sender_id',
+        related_name='sent_messages',
+    )  # BR-06
+    receiver = models.ForeignKey(
+        UserProfile,
+        on_delete=models.CASCADE,
+        db_column='receiver_id',
+        related_name='received_messages',
+    )  # BR-06
+    body = models.TextField()
+    sent_at = models.DateTimeField(auto_now_add=True)
+    is_read = models.BooleanField(default=False)
+
+    class Meta:
+        db_table = 'messages'
+        ordering = ['sent_at', 'message_id']
+        constraints = [
+            make_check_constraint(
+                ~Q(sender=F('receiver')),
+                name='check_message_not_self',
+            )  # BR-07
+        ]
+
+    def clean(self):
+        if self.sender_id and self.receiver_id and self.sender_id == self.receiver_id:
+            raise ValidationError("A user cannot send a direct message to themselves (BR-07).")
+
+    def __str__(self):
+        return f"Message #{self.message_id}: {self.sender.full_name} -> {self.receiver.full_name}"
+
+class ProductCategory(models.Model):
+    category_id = models.AutoField(primary_key=True)
+    category_name = models.CharField(max_length=100, unique=True)
+
+    class Meta:
+        db_table = 'product_categories'
+        ordering = ['category_name']
+        verbose_name_plural = 'Product categories'
+
+    def __str__(self):
+        return self.category_name
+
+
+class ProductLike(models.Model):
+    like_id = models.AutoField(primary_key=True)
+    user = models.ForeignKey(
+        UserProfile,
+        on_delete=models.CASCADE,
+        db_column='user_id',
+        related_name='product_likes',
+    )
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.CASCADE,
+        db_column='product_id',
+        related_name='likes',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'product_likes'
+        ordering = ['-created_at']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['user', 'product'],
+                name='unique_user_product_like',
+            )  # BR-10: one like per user per product
+        ]
+
+    def __str__(self):
+        return f"{self.user.full_name} liked {self.product.name}"

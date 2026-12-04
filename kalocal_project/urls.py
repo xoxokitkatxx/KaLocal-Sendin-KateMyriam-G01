@@ -15,11 +15,20 @@ community_patterns = (
 )
 
 chat_patterns = (
-    [path('', account_views.chat_inbox_view, name='inbox')],
+    [
+        path('', account_views.chat_inbox_view, name='inbox'),
+        path('unread-count/', account_views.chat_unread_count_view, name='unread_count'),
+        path('<int:partner_id>/', account_views.chat_inbox_view, name='thread'),
+    ],
     'chat',
 )
+
 vendors_patterns = (
-    [path('top/', account_views.top_vendors_view, name='top')],
+    [
+        path('top/', account_views.top_vendors_view, name='top'),
+        path('<int:pk>/summary/', account_views.vendor_summary_view, name='summary'),
+        path('<int:pk>/', account_views.vendor_detail_view, name='detail'),
+    ],
     'vendors',
 )
 
