@@ -146,6 +146,7 @@ class Message(models.Model):
     )  # BR-06
     body = models.TextField()
     sent_at = models.DateTimeField(auto_now_add=True)
+    is_read = models.BooleanField(default=False)
 
     class Meta:
         db_table = 'messages'

@@ -17,6 +17,7 @@ community_patterns = (
 chat_patterns = (
     [
         path('', account_views.chat_inbox_view, name='inbox'),
+        path('unread-count/', account_views.chat_unread_count_view, name='unread_count'),
         path('<int:partner_id>/', account_views.chat_inbox_view, name='thread'),
     ],
     'chat',

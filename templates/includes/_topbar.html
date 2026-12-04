@@ -1,27 +1,52 @@
 {% load static kalocal_tags %}
-{% with view_name=request.resolver_match.view_name|default:'' url_name=request.resolver_match.url_name|default:'' %}
-<header class="kl-topbar">
-  <a href="{% if user.profile.role == 'VENDOR' %}{% url 'vendor_dashboard' %}{% else %}{% url 'consumer_dashboard' %}{% endif %}" class="kl-logo" aria-label="KaLocal Home">
+<header class="kl-topbar" data-unread-url="{% url 'chat:unread_count' %}">
+  <a href="{% if user.profile.role == 'VENDOR' %}{% url 'vendor_dashboard' %}{% else %}{% url 'consumer_dashboard' %}{% endif %}"
+     class="kl-logo"
+     aria-label="KaLocal Home">
     <img src="{% static 'images/kalocal-logo.png' %}" alt="KaLocal">
   </a>
 
   <nav class="kl-tabs" aria-label="Primary navigation">
-    <a href="{% if user.profile.role == 'VENDOR' %}{% url 'vendor_dashboard' %}{% else %}{% url 'consumer_dashboard' %}{% endif %}"
-       class="kl-tab{% if url_name == 'dashboard' or url_name == 'vendor_dashboard' or url_name == 'consumer_dashboard' or url_name == 'home' %} is-active{% endif %}">
-      Home
-    </a>
-    <a href="{% url 'community:feed' %}"
-       class="kl-tab{% if 'community:' in view_name %} is-active{% endif %}">
-      Community Feed
-    </a>
-    <a href="{% url 'chat:inbox' %}"
-       class="kl-tab{% if 'chat:' in view_name %} is-active{% endif %}">
-      Chatbox
-    </a>
-    <a href="{% url 'vendors:top' %}"
-       class="kl-tab{% if 'vendors:' in view_name %} is-active{% endif %}">
-      Top Vendors
-    </a>
+    {% for item in nav_items %}
+      <a href="{{ item.url }}"
+         class="kl-slot{% if active_nav == item.key %} is-active{% endif %}"
+         title="{{ item.label }}"
+         aria-label="{{ item.label }}"
+         {% if active_nav == item.key %}aria-current="page"{% endif %}>
+        <span class="kl-chip">
+          {% if item.icon == 'home' %}
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 10.5L12 3l9 7.5"/>
+              <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/>
+              <path d="M9.5 21v-6h5v6"/>
+            </svg>
+          {% elif item.icon == 'community' %}
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="9" cy="8" r="3.2"/>
+              <path d="M3 19c0-3 2.7-5 6-5s6 2 6 5"/>
+              <circle cx="16.5" cy="9" r="2.5"/>
+              <path d="M16.5 14c2.5 0 4.5 1.5 4.5 4"/>
+            </svg>
+          {% elif item.icon == 'chat' %}
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.6 8.6 0 0 1-3.8-.9L3 21l1.9-5.2A8.5 8.5 0 1 1 21 11.5z"/>
+            </svg>
+            <span id="kl-chat-badge"
+                  class="kl-badge"
+                  aria-label="{{ unread_count }} unread messages"
+                  {% if unread_count == 0 %}hidden{% endif %}>{{ unread_badge_text }}</span>
+          {% elif item.icon == 'vendors' %}
+            <!-- Leaderboard podium: left medium, middle tallest, right shortest -->
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="10" width="5" height="10" rx="1"/>
+              <rect x="9.5" y="4" width="5" height="16" rx="1"/>
+              <rect x="16" y="13" width="5" height="7" rx="1"/>
+            </svg>
+          {% endif %}
+          <span class="kl-lbl">{{ item.label }}</span>
+        </span>
+      </a>
+    {% endfor %}
   </nav>
 
   <div class="kl-topbar-user">
@@ -37,4 +62,3 @@
     </form>
   </div>
 </header>
-{% endwith %}

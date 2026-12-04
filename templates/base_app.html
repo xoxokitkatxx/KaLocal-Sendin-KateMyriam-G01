@@ -11,7 +11,7 @@
   {% block extra_css %}{% endblock %}
   <link rel="stylesheet" href="{% static 'css/kalocal.css' %}">
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">
   <div class="kl-strip" aria-hidden="true"></div>
   {% include 'includes/_topbar.html' %}
 
@@ -19,10 +19,31 @@
     {% block sidebar %}{% endblock %}
     <main class="kl-main">
       {% include 'includes/_flash.html' %}
+
+      {% if active_nav != 'chat' %}
+        <div id="kl-unread-alert"
+             class="kl-unread-alert"
+             role="status"
+             aria-live="polite"
+             {% if unread_count == 0 %}hidden{% endif %}>
+          <span>
+            You have <strong id="kl-unread-alert-num">{{ unread_badge_text }}</strong>
+            unread message<span id="kl-unread-alert-plural">{% if unread_count != 1 %}s{% endif %}</span> in Chatbox.
+          </span>
+          <a href="{% url 'chat:inbox' %}" class="kl-btn kl-btn--blue kl-btn--sm" style="min-height:34px;padding:4px 14px;font-size:13px">
+            Open Chatbox
+          </a>
+        </div>
+      {% endif %}
+
       {% block content %}{% endblock %}
     </main>
   </div>
 
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"
+          integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo="
+          crossorigin="anonymous"></script>
+  <script src="{% static 'js/chat_nav.js' %}"></script>
   {% block extra_js %}{% endblock %}
 </body>
 </html>
