@@ -53,7 +53,9 @@ class UserProfile(models.Model):
     role = models.CharField(max_length=15, choices=ROLE_CHOICES)  # BR-02
     contact_number = models.CharField(max_length=20, blank=True, null=True)
     bio = models.TextField(blank=True, null=True)
+    profile_photo = models.ImageField(upload_to='profile_photos/', blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
 
     class Meta:
         db_table = 'user_profiles'
@@ -91,7 +93,8 @@ class Product(models.Model):
             validators=[MinValueValidator(Decimal('0.01'))]
         )
     category = models.CharField(max_length=20, choices=CATEGORY_CHOICES, default='OTHER')
-    image = models.ImageField(upload_to='product_images/', blank=True, null=True) # <-- ADD THIS LINE
+    image = models.ImageField(upload_to='product_images/', blank=True, null=True)
+    harvest_date = models.DateField(blank=True, null=True)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -160,3 +163,45 @@ class Message(models.Model):
 
     def __str__(self):
         return f"Message #{self.message_id}: {self.sender.full_name} -> {self.receiver.full_name}"
+
+class ProductCategory(models.Model):
+    category_id = models.AutoField(primary_key=True)
+    category_name = models.CharField(max_length=100, unique=True)
+
+    class Meta:
+        db_table = 'product_categories'
+        ordering = ['category_name']
+        verbose_name_plural = 'Product categories'
+
+    def __str__(self):
+        return self.category_name
+
+
+class ProductLike(models.Model):
+    like_id = models.AutoField(primary_key=True)
+    user = models.ForeignKey(
+        UserProfile,
+        on_delete=models.CASCADE,
+        db_column='user_id',
+        related_name='product_likes',
+    )
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.CASCADE,
+        db_column='product_id',
+        related_name='likes',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'product_likes'
+        ordering = ['-created_at']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['user', 'product'],
+                name='unique_user_product_like',
+            )  # BR-10: one like per user per product
+        ]
+
+    def __str__(self):
+        return f"{self.user.full_name} liked {self.product.name}"
