@@ -123,15 +123,86 @@ class CommunityPost(models.Model):
         db_column='user_id',
         related_name='community_posts',
     )
-    content = models.TextField()
+    barangay = models.ForeignKey(
+        Location,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='community_posts',
+    )
+    content = models.TextField(blank=True, default='')
+    category = models.CharField(
+        max_length=20,
+        choices=Product.CATEGORY_CHOICES,
+        blank=True,
+        null=True,
+    )
+    price = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        blank=True,
+        null=True,
+        validators=[MinValueValidator(Decimal('0.01'))],
+    )
+    latitude = models.DecimalField(max_digits=6, decimal_places=3, blank=True, null=True)
+    longitude = models.DecimalField(max_digits=6, decimal_places=3, blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         db_table = 'community_posts'
         ordering = ['-created_at']
 
+    def save(self, *args, **kwargs):
+        # Always round coordinates to 3 decimals (~110 m) server-side
+        if self.latitude is not None:
+            self.latitude = Decimal(f'{round(float(self.latitude), 3):.3f}')
+        if self.longitude is not None:
+            self.longitude = Decimal(f'{round(float(self.longitude), 3):.3f}')
+        if self.barangay_id is None and self.author_id:
+            self.barangay = self.author.location
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return f"Post #{self.post_id} by {self.author.full_name}"
+
+
+class CommunityPostImage(models.Model):
+    image_id = models.AutoField(primary_key=True)
+    post = models.ForeignKey(
+        CommunityPost,
+        on_delete=models.CASCADE,
+        related_name='images',
+    )
+    image = models.ImageField(upload_to='community_images/')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'community_post_images'
+        ordering = ['image_id']
+
+
+class CommunityPostBoost(models.Model):
+    boost_id = models.AutoField(primary_key=True)
+    user = models.ForeignKey(
+        UserProfile,
+        on_delete=models.CASCADE,
+        related_name='post_boosts',
+    )
+    post = models.ForeignKey(
+        CommunityPost,
+        on_delete=models.CASCADE,
+        related_name='boosts',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'community_post_boosts'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['user', 'post'],
+                name='unique_user_post_boost',
+            )
+        ]
 
 
 class Message(models.Model):
