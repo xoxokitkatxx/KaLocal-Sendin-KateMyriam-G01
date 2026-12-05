@@ -32,6 +32,9 @@
     <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
       <a href="{% url 'product_create' %}" class="kl-btn kl-btn--red kl-btn--block kl-btn--sm">+ Add Product</a>
       <a href="#my-listings" class="kl-btn kl-btn--block kl-btn--sm">My Listings ({{ total_products_count|default:products|length }})</a>
+      <button type="button" data-kl-location="pin" class="kl-btn kl-btn--block kl-btn--sm">
+        Pin My Store Area
+      </button>
     </div>
   </div>
   {% endif %}
@@ -66,17 +69,37 @@
       </select>
     </div>
 
-    <div class="kl-side-section">
+        <div class="kl-side-section">
       <h3>Live Location</h3>
-      <button type="button" id="kl-live-loc-btn" class="kl-btn kl-btn--yellow kl-btn--block kl-btn--sm" style="margin-top:8px">
+      <button type="button"
+              id="kl-live-loc-btn"
+              data-kl-location="live"
+              class="kl-btn kl-btn--yellow kl-btn--block kl-btn--sm"
+              style="margin-top:8px">
         Use my live location
       </button>
-      <label for="kl-within">Within</label>
-      <select id="kl-within" name="within" class="kl-input" onchange="this.form.submit()">
-        <option value="2"{% if request.GET.within == '2' or not request.GET.within %} selected{% endif %}>2 km</option>
-        <option value="1"{% if request.GET.within == '1' %} selected{% endif %}>1 km</option>
-        <option value="5"{% if request.GET.within == '5' %} selected{% endif %}>5 km</option>
-      </select>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
+        <label for="kl-within" style="margin:0">Within</label>
+        <span id="kl-within-value" class="kl-tag kl-tag--yellow" style="font-size:12px">
+          {{ request.GET.within|default:'2' }} km
+        </span>
+      </div>
+      <input type="range"
+             id="kl-within"
+             name="within"
+             class="kl-range"
+             min="1"
+             max="10"
+             step="1"
+             value="{{ request.GET.within|default:'2' }}"
+             aria-label="Distance radius in kilometres (1 to 10 km)">
+      <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700;opacity:.7">
+        <span>1 km</span>
+        <span>5 km</span>
+        <span>10 km</span>
+      </div>
+
       <p id="kl-live-loc-status" style="font-size:12px;margin:8px 0 0;opacity:.75;line-height:1.4">
         Approximate, device location used once. Not tracked.
       </p>
