@@ -1,0 +1,79 @@
+{% load kalocal_tags %}
+<aside class="kl-side kl-side--vendor" aria-label="Vendor store controls">
+  <!-- 1. Profile block: 74px avatar left + 3-line stack right -->
+  <div class="kl-side-section">
+    <div class="kl-vendor-id">
+      <span class="kl-avatar kl-avatar--74" aria-hidden="true">
+        {% if profile.profile_photo %}
+          <img src="{{ profile.profile_photo.url }}" alt="{{ profile.full_name }}">
+        {% else %}
+          {{ profile.full_name|initial }}
+        {% endif %}
+      </span>
+      <div class="kl-vendor-id-text">
+        <div style="font-weight:800;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+          {{ profile.full_name }}
+        </div>
+        <div style="font-size:12px;opacity:.75">@{{ request.user.username }}</div>
+        <div><span class="kl-tag kl-tag--red">Local Vendor</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. My Store: ONLY + Add Product -->
+  <div class="kl-side-section">
+    <h3>My Store</h3>
+    <a href="{% url 'product_create' %}" class="kl-btn kl-btn--red kl-btn--block kl-btn--sm">
+      + Add Product
+    </a>
+  </div>
+
+  <!-- 3. Location: Barangay + Pin My Store Area + Live Location + 1-10 km slider -->
+  <div class="kl-side-section" style="display:flex;flex-direction:column;gap:6px">
+    <h3>Location</h3>
+
+    <form id="kl-filter-form" method="get" action="{% url 'vendor_dashboard' %}" style="margin:0">
+      <label for="kl-barangay">Barangay</label>
+      <select id="kl-barangay" name="location" class="kl-input" style="min-height:38px;padding:7px 10px;font-size:14px" onchange="this.form.submit()">
+        <option value="{{ profile.location.pk }}" selected>
+          {{ profile.location.barangay_name }}, {{ profile.location.city }}
+        </option>
+        {% for brgy in barangays %}
+          {% if brgy.pk != profile.location.pk %}
+            <option value="{{ brgy.pk }}">{{ brgy.barangay_name }}, {{ brgy.city }}</option>
+          {% endif %}
+        {% endfor %}
+      </select>
+    </form>
+
+    <button type="button"
+            id="kl-sidebar-pin-btn"
+            data-kl-location="pin"
+            class="kl-btn kl-btn--block kl-btn--sm">
+      {% if profile.pinned_lat %}Store area pinned &#10003;{% else %}Pin My Store Area{% endif %}
+    </button>
+
+    <button type="button"
+            id="kl-live-loc-btn"
+            data-kl-location="live"
+            class="kl-btn kl-btn--yellow kl-btn--block kl-btn--sm">
+      Use my live location
+    </button>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">
+      <label for="kl-within" style="margin:0;font-weight:800;font-size:13px">Within</label>
+      <span id="kl-within-value" class="kl-tag kl-tag--yellow" style="font-size:12px">
+        {{ request.GET.within|default:'2' }} km
+      </span>
+    </div>
+    <input type="range"
+           id="kl-within"
+           name="within"
+           class="kl-range"
+           min="1"
+           max="10"
+           step="1"
+           value="{{ request.GET.within|default:'2' }}"
+           aria-label="Distance radius in kilometres (1 to 10 km)">
+  </div>
+</aside>

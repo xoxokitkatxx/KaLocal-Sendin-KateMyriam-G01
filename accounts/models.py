@@ -56,6 +56,7 @@ class UserProfile(models.Model):
     contact_number = models.CharField(max_length=20, blank=True, null=True)
     bio = models.TextField(blank=True, null=True)
     profile_photo = models.ImageField(upload_to='profile_photos/', blank=True, null=True)
+    is_active_member = models.BooleanField(default=True)
     pinned_lat = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     pinned_lng = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -73,6 +74,11 @@ class UserProfile(models.Model):
     def __str__(self):
         return f"{self.full_name} ({self.role}) - {self.location.barangay_name}"
 
+class ProductQuerySet(models.QuerySet):
+    def visible(self):
+        """Consumer-visible products: vendor is an active member AND product is active."""
+        return self.filter(is_active=True, vendor__is_active_member=True)
+    
 class Product(models.Model):
     CATEGORY_CHOICES = [
         ('FOOD', 'Cooked Food & Delicacies'),
@@ -101,6 +107,11 @@ class Product(models.Model):
     harvest_date = models.DateField(blank=True, null=True)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    objects = ProductQuerySet.as_manager()
+
+    @property
+    def is_effectively_active(self):
+        return bool(self.is_active and self.vendor.is_active_member)
 
     class Meta:
         db_table = 'products'

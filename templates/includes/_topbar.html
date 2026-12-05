@@ -57,7 +57,9 @@
   <div class="kl-topbar-user">
     {% with display_name=user.profile.full_name|default:user.username %}
     <a href="{% url 'profile' %}" class="kl-btn kl-btn--sm" style="padding-left:6px">
-      <span class="kl-avatar" style="width:30px;height:30px;font-size:14px" aria-hidden="true">{{ display_name|initial }}</span>
+      <span class="kl-avatar" style="width:30px;height:30px;font-size:14px" aria-hidden="true">
+        {% if user.profile.profile_photo %}<img src="{{ user.profile.profile_photo.url }}" alt="">{% else %}{{ display_name|initial }}{% endif %}
+      </span>
       <span>{{ display_name }}</span>
     </a>
     {% endwith %}
