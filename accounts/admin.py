@@ -3,7 +3,7 @@ from .models import Location, UserProfile, Product, CommunityPost, Message, Prod
 
 @admin.register(Location)
 class LocationAdmin(admin.ModelAdmin):
-    list_display = ('barangay_name', 'city')
+    list_display = ('barangay_name', 'city', 'latitude', 'longitude')
     search_fields = ('barangay_name',)
 
 @admin.register(UserProfile)

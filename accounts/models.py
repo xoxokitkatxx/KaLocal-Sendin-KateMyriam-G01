@@ -18,6 +18,8 @@ class Location(models.Model):
     location_id = models.AutoField(primary_key=True)
     barangay_name = models.CharField(max_length=100, unique=True)  # BR-08
     city = models.CharField(max_length=100, default='Cebu City')
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
 
     class Meta:
         db_table = 'locations'
@@ -54,6 +56,8 @@ class UserProfile(models.Model):
     contact_number = models.CharField(max_length=20, blank=True, null=True)
     bio = models.TextField(blank=True, null=True)
     profile_photo = models.ImageField(upload_to='profile_photos/', blank=True, null=True)
+    pinned_lat = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    pinned_lng = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
 
