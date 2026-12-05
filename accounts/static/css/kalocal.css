@@ -256,3 +256,9 @@ article.kl-post{scroll-snap-align:start;scroll-margin-top:88px}
 .kl-modal-stacked{z-index:1065}
 @media(max-width:900px){.kl-app--feed{grid-template-columns:1fr}}
 @media(max-width:700px){.kl-post-fields{grid-template-columns:1fr}}
+
+/* community boost notification badges */
+.kl-cat--between{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.kl-side-badge{min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--red);color:#fff;font:800 12px/20px Nunito,sans-serif;text-align:center}
+.kl-boost-btn{position:relative}
+.kl-boost-new{position:absolute;top:-7px;right:-7px;min-width:22px;height:20px;padding:0 5px;border-radius:999px;background:var(--red);color:#fff;font:800 11px/20px Nunito,sans-serif;text-align:center;box-shadow:0 0 0 2px #fff}

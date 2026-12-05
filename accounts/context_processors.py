@@ -1,5 +1,5 @@
 from django.urls import reverse
-from .models import Message, UserProfile
+from .models import CommunityPostBoost, Message, UserProfile
 
 
 def navigation_and_unread(request):
@@ -8,7 +8,8 @@ def navigation_and_unread(request):
             'nav_items': [],
             'active_nav': '',
             'unread_count': 0,
-            'unread_badge_text': '',
+            'unseen_boost_count': 0,
+            'unseen_boost_badge_text': '',
         }
 
     # Determine home dashboard URL based on user role
@@ -39,14 +40,22 @@ def navigation_and_unread(request):
         active_nav = 'chat'
     elif view_name.startswith('vendors:'):
         active_nav = 'vendors'
-
     # One efficient COUNT query for unread incoming messages
     unread_count = (
         Message.objects.filter(receiver__user=request.user, is_read=False)
         .exclude(sender__user=request.user)
         .count()
     )
-    unread_badge_text = '9+' if unread_count > 9 else (str(unread_count) if unread_count > 0 else '')
+    
+    unseen_boost_count = (
+        CommunityPostBoost.objects.filter(post__author__user=request.user, is_seen=False)
+        .exclude(user__user=request.user)
+        .count()
+    )
+    unseen_boost_badge_text = (
+        '9+' if unseen_boost_count > 9 else (str(unseen_boost_count) if unseen_boost_count > 0 else '')
+    )
+    
 
     return {
         'nav_items': nav_items,

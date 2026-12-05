@@ -417,7 +417,7 @@ def community_feed_view(request):
     raw_show = request.GET.get('show') or request.GET.get('filter') or 'all'
     show_map = {'my_barangay': 'mine', 'vendors': 'ven', 'consumers': 'con'}
     active_show = show_map.get(raw_show, raw_show)
-    if active_show not in ('all', 'mine', 'ven', 'con'):
+    if active_show not in ('all', 'mine', 'ven', 'con', 'my_posts'):
         active_show = 'all'
 
     location_param = request.GET.get('location', '').strip()
@@ -431,12 +431,18 @@ def community_feed_view(request):
         user=profile,
     )
     posts = (
-        CommunityPost.objects.select_related('author', 'author__location', 'author__user', 'barangay')
-        .prefetch_related('images')
-        .annotate(
-            boost_count=Count('boosts', distinct=True),
-            user_boosted=Exists(user_boost_subquery),
-        )
+    CommunityPost.objects.select_related('author', 'author__location', 'author__user', 'barangay')
+    .prefetch_related('images')
+    .annotate(
+        boost_count=Count('boosts', distinct=True),
+        user_boosted=Exists(user_boost_subquery),
+        unseen_boost_count=Count(
+            'boosts',
+            filter=Q(boosts__is_seen=False) & ~Q(boosts__user=profile),
+            distinct=True,
+        ),
+    )
+    .order_by('-boost_count', '-created_at')
     )
 
     if active_show == 'mine':
@@ -447,6 +453,8 @@ def community_feed_view(request):
         posts = posts.filter(author__role=UserProfile.ROLE_VENDOR)
     elif active_show == 'con':
         posts = posts.filter(author__role=UserProfile.ROLE_CONSUMER)
+    elif active_show == 'my_posts':
+        posts = posts.filter(author=profile)
 
     if location_param and location_param != 'all' and location_param.isdecimal():
         loc = Location.objects.filter(pk=int(location_param)).first()
@@ -478,6 +486,13 @@ def community_feed_view(request):
     filter_params.pop('filter', None)
     filter_qs = filter_params.urlencode()
 
+    posts = list(posts)
+    if active_show == 'my_posts':
+        CommunityPostBoost.objects.filter(
+            post__author=profile,
+            is_seen=False,
+    ).exclude(user=profile).update(is_seen=True)
+
     return render(request, 'community/feed.html', {
         'profile': profile,
         'barangays': barangays,
@@ -506,7 +521,11 @@ def community_post_boost_view(request, pk):
             existing.delete()
             boosted = False
         else:
-            CommunityPostBoost.objects.create(user=profile, post=post)
+            CommunityPostBoost.objects.create(
+                user=profile,
+                post=post,
+                is_seen=(post.author_id == profile.pk),
+            )
             boosted = True
         count = CommunityPostBoost.objects.filter(post=post).count()
 
@@ -675,12 +694,17 @@ def chat_inbox_view(request, partner_id=None):
 @login_required
 @require_GET
 def chat_unread_count_view(request):
-    count = (
+    msg_count = (
         Message.objects.filter(receiver__user=request.user, is_read=False)
         .exclude(sender__user=request.user)
         .count()
     )
-    return JsonResponse({'count': count})
+    boost_count = (
+        CommunityPostBoost.objects.filter(post__author__user=request.user, is_seen=False)
+        .exclude(user__user=request.user)
+        .count()
+    )
+    return JsonResponse({'count': msg_count, 'boost_count': boost_count})
 
 @login_required
 @require_GET

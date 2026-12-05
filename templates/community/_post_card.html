@@ -63,6 +63,11 @@
         <path d="M12 3 4 12h5v8h6v-8h5z"/>
       </svg>
       <span class="kl-boost-count">{{ post.boost_count }}</span>
+         {% if post.author_id == profile.pk and post.unseen_boost_count > 0 %}
+      <span class="kl-boost-new" aria-label="{{ post.unseen_boost_count }} new boosts">
+         +{% if post.unseen_boost_count > 9 %}9+{% else %}{{ post.unseen_boost_count }}{% endif %}
+      </span>
+   {% endif %}
     </button>
 
     {% if post.author_id != profile.pk %}

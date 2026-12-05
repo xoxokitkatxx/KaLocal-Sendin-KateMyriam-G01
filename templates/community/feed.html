@@ -28,6 +28,13 @@
          class="kl-cat{% if active_show == 'ven' %} is-active{% endif %}">Vendors</a>
       <a href="{% url 'community:feed' %}?show=con{% if qs_suffix %}&{{ qs_suffix }}{% endif %}"
          class="kl-cat{% if active_show == 'con' %} is-active{% endif %}">Consumers</a>
+      <a href="{% url 'community:feed' %}?show=my_posts{% if qs_suffix %}&{{ qs_suffix }}{% endif %}"
+         class="kl-cat kl-cat--between{% if active_show == 'my_posts' %} is-active{% endif %}">
+        <span>My Posts</span>
+        {% if unseen_boost_count > 0 %}
+          <span class="kl-side-badge" aria-label="{{ unseen_boost_count }} new boosts">{{ unseen_boost_badge_text }}</span>
+        {% endif %}
+      </a> 
     {% endwith %}
   </div>
 
@@ -98,6 +105,10 @@
 </section>
 
 <input type="hidden" id="kl-feed-csrf" value="{{ csrf_token }}">
+
+<p style="font-size:13px;font-weight:700;opacity:.75;margin:14px 4px -6px">
+  Sorted by most boosts first, then newest
+</p>
 
 {% for post in posts %}
   {% include 'community/_post_card.html' with post=post profile=profile %}

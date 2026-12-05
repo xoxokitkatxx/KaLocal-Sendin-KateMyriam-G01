@@ -27,6 +27,11 @@
               <circle cx="16.5" cy="9" r="2.5"/>
               <path d="M16.5 14c2.5 0 4.5 1.5 4.5 4"/>
             </svg>
+        <span id="kl-boost-badge"
+               class="kl-badge"
+               aria-label="{{ unseen_boost_count }} new post boosts"
+               {% if unseen_boost_count == 0 %}hidden{% endif %}>{{ unseen_boost_badge_text }}
+        </span>
           {% elif item.icon == 'chat' %}
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.6 8.6 0 0 1-3.8-.9L3 21l1.9-5.2A8.5 8.5 0 1 1 21 11.5z"/>
