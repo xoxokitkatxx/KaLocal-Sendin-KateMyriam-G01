@@ -16,13 +16,25 @@ from django.db.models import Q
 from django.views.decorators.http import require_POST
 from django.core.paginator import Paginator
 from django.views.decorators.http import require_GET, require_POST
+import math
+from django.urls import reverse
+from .geo import (
+    CEBU_CITY_CENTER,
+    DEFAULT_RADIUS_KM,
+    MAX_CEBU_DISTANCE_KM,
+    MAX_RADIUS_KM,
+    MIN_RADIUS_KM,
+    haversine_km,
+)
 from .selectors import (
     build_google_maps_url,
     get_top_vendors,
     get_vendor_active_products,
     get_vendor_top_products,
     get_vendor_with_stats,
+    nearby_vendors,
 )
+from .templatetags.kalocal_tags import category_label, category_tag_class
 
 def _get_or_create_user_profile(user):
     """Helper to safely fetch or create a profile (e.g., for superusers)."""
@@ -565,4 +577,171 @@ def vendor_detail_view(request, pk):
         'vendor': vendor,
         'products': products,
         'maps_url': build_google_maps_url(vendor.location),
+    })
+
+def _no_store_json(payload, status=200):
+    response = JsonResponse(payload, status=status)
+    response['Cache-Control'] = 'no-store'
+    return response
+
+
+@login_required
+@require_POST
+def nearby_vendors_view(request):
+    """
+    One-time nearby vendors lookup (POST + CSRF required).
+    Coordinates live only in memory for this request—never stored or logged.
+    """
+    profile = _get_or_create_user_profile(request.user)
+
+    mode = request.POST.get('mode', '').strip().lower()
+    if mode not in ('live', 'typed'):
+        return _no_store_json({'error': 'Invalid location mode.'}, status=400)
+
+    # Validate slider radius (integer 1..10 km, default 2)
+    raw_radius = request.POST.get('radius_km', str(DEFAULT_RADIUS_KM)).strip()
+    try:
+        if '.' in raw_radius:
+            raise ValueError('Non-integer radius')
+        radius_km = int(raw_radius)
+    except (TypeError, ValueError):
+        return _no_store_json(
+            {'error': f'Radius must be a whole number from {MIN_RADIUS_KM} to {MAX_RADIUS_KM} km.'},
+            status=400,
+        )
+    if not (MIN_RADIUS_KM <= radius_km <= MAX_RADIUS_KM):
+        return _no_store_json(
+            {'error': f'Radius must be between {MIN_RADIUS_KM} and {MAX_RADIUS_KM} km.'},
+            status=400,
+        )
+
+    if mode == 'live':
+        try:
+            lat = float(request.POST.get('lat', ''))
+            lng = float(request.POST.get('lng', ''))
+        except (TypeError, ValueError):
+            return _no_store_json({'error': 'Invalid latitude or longitude.'}, status=400)
+
+        if not (math.isfinite(lat) and math.isfinite(lng)):
+            return _no_store_json({'error': 'Invalid latitude or longitude.'}, status=400)
+        if not (-90.0 <= lat <= 90.0 and -180.0 <= lng <= 180.0):
+            return _no_store_json({'error': 'Coordinates are out of range.'}, status=400)
+
+        # Round to 3 decimals (~110 m) in memory; never persisted or logged
+        center_lat = round(lat, 3)
+        center_lng = round(lng, 3)
+
+        if haversine_km(center_lat, center_lng, *CEBU_CITY_CENTER) > MAX_CEBU_DISTANCE_KM:
+            return _no_store_json(
+                {
+                    'error': (
+                        'Your live location appears to be outside Cebu. '
+                        'You can type a Cebu City barangay instead.'
+                    )
+                },
+                status=400,
+            )
+        center_label = 'Your location (approximate)'
+    else:
+        raw_barangay = request.POST.get('barangay', '').strip()
+        if not raw_barangay:
+            return _no_store_json({'error': 'Please choose a barangay from the list.'}, status=400)
+
+        if raw_barangay.isdecimal():
+            loc = get_object_or_404(Location, pk=int(raw_barangay))
+        else:
+            loc = get_object_or_404(Location, barangay_name__iexact=raw_barangay)
+
+        if loc.latitude is None or loc.longitude is None:
+            return _no_store_json(
+                {'error': f'Map coordinates are not available for {loc.barangay_name} yet.'},
+                status=400,
+            )
+        center_lat = float(loc.latitude)
+        center_lng = float(loc.longitude)
+        center_label = loc.barangay_name
+
+    # Consumers see nearby vendors; Vendors see fellow vendors (excluding themselves)
+    exclude_id = profile.pk if profile.role == UserProfile.ROLE_VENDOR else None
+    matches = nearby_vendors(
+        center_lat,
+        center_lng,
+        radius_km=radius_km,
+        limit=20,
+        exclude_vendor_id=exclude_id,
+    )
+
+    vendors_payload = []
+    for item in matches:
+        vendor = item['vendor']
+        vendors_payload.append({
+            'id': vendor.pk,
+            'name': vendor.full_name,
+            'category': category_label(vendor.primary_category),
+            'category_class': category_tag_class(vendor.primary_category),
+            'barangay': vendor.location.barangay_name,
+            'distance_km': round(item['distance_km'], 1),
+            'lat': item['lat'],
+            'lng': item['lng'],
+            'active_count': vendor.active_count,
+            'profile_url': reverse('vendors:detail', args=[vendor.pk]),
+        })
+
+    return _no_store_json({
+        'center': {'lat': center_lat, 'lng': center_lng, 'label': center_label},
+        'radius_km': radius_km,
+        'vendors': vendors_payload,
+    })
+
+
+@login_required
+@require_POST
+def vendor_pin_location_view(request):
+    """
+    Allows a VENDOR to optionally save or clear an approximate store area pin
+    (rounded to 3 decimals ~110 m so exact addresses are never stored or shown).
+    """
+    profile = _get_or_create_user_profile(request.user)
+    if profile.role != UserProfile.ROLE_VENDOR:
+        return _no_store_json({'error': 'Only vendors can pin a store area.'}, status=403)
+
+    if request.POST.get('action') == 'clear':
+        with transaction.atomic():
+            profile.pinned_lat = None
+            profile.pinned_lng = None
+            profile.save(update_fields=['pinned_lat', 'pinned_lng'])
+        return _no_store_json({
+            'ok': True,
+            'pinned': False,
+            'message': 'Store pin cleared. Your listing will use your barangay area.',
+        })
+
+    try:
+        lat = float(request.POST.get('lat', ''))
+        lng = float(request.POST.get('lng', ''))
+    except (TypeError, ValueError):
+        return _no_store_json({'error': 'Invalid pin coordinates.'}, status=400)
+
+    if not (math.isfinite(lat) and math.isfinite(lng)):
+        return _no_store_json({'error': 'Invalid pin coordinates.'}, status=400)
+    if not (-90.0 <= lat <= 90.0 and -180.0 <= lng <= 180.0):
+        return _no_store_json({'error': 'Coordinates are out of range.'}, status=400)
+    if haversine_km(lat, lng, *CEBU_CITY_CENTER) > MAX_CEBU_DISTANCE_KM:
+        return _no_store_json({'error': 'Please pin an area within Cebu.'}, status=400)
+
+    # Round to 3 decimal places (~110 m) before saving so exact doorstep is never stored
+    approx_lat = Decimal(f'{round(lat, 3):.6f}')
+    approx_lng = Decimal(f'{round(lng, 3):.6f}')
+
+    with transaction.atomic():
+        profile.pinned_lat = approx_lat
+        profile.pinned_lng = approx_lng
+        profile.save(update_fields=['pinned_lat', 'pinned_lng'])
+
+    return _no_store_json({
+        'ok': True,
+        'pinned': True,
+        'lat': float(approx_lat),
+        'lng': float(approx_lng),
+        'message': 'Approximate store area saved (exact address is never shown).',
     })

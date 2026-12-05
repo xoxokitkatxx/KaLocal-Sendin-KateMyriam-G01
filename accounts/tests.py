@@ -1,4 +1,4 @@
-from django.test import TestCase
+from django.test import TestCase, Client
 from django.contrib.auth.models import User
 from uuid import uuid4
 from django.urls import reverse
@@ -642,3 +642,190 @@ class NearbyVendorGeoTests(TestCase):
         self.assertNotIn(inactive_v.pk, returned_pks)    # no active products
         self.assertNotIn(null_loc_v.pk, returned_pks)    # NULL coordinates
         self.assertNotIn(consumer.pk, returned_pks)      # never include consumers
+
+class NearbyVendorsEndpointTests(TestCase):
+    def setUp(self):
+        self.suffix = uuid4().hex
+        self.it_park = Location.objects.create(
+            barangay_name=f'IT-Park-EP-{self.suffix}',
+            city='Cebu City',
+            latitude=Decimal('10.329700'),
+            longitude=Decimal('123.907200'),
+        )
+        self.unlocated = Location.objects.create(
+            barangay_name=f'NoCoord-EP-{self.suffix}',
+            city='Cebu City',
+            latitude=None,
+            longitude=None,
+        )
+
+        self.consumer_user = User.objects.create_user(
+            username=f'ep_cons_{self.suffix}', password='Password123!'
+        )
+        self.consumer_profile = UserProfile.objects.create(
+            user=self.consumer_user,
+            full_name='EP Consumer',
+            email=f'ep_cons_{self.suffix}@example.com',
+            role=UserProfile.ROLE_CONSUMER,
+            location=self.it_park,
+        )
+
+        self.vendor_user = User.objects.create_user(
+            username=f'ep_vend_{self.suffix}', password='Password123!'
+        )
+        self.vendor_profile = UserProfile.objects.create(
+            user=self.vendor_user,
+            full_name='Nanay EP Kitchen',
+            email=f'secret_vendor_{self.suffix}@example.com',
+            contact_number='09179998888',
+            role=UserProfile.ROLE_VENDOR,
+            location=self.it_park,
+        )
+        Product.objects.create(
+            vendor=self.vendor_profile,
+            name='Ngohiong',
+            price='120.00',
+            category='FOOD',
+            is_active=True,
+        )
+
+        self.fellow_vendor_user = User.objects.create_user(
+            username=f'ep_fellow_{self.suffix}', password='Password123!'
+        )
+        self.fellow_vendor_profile = UserProfile.objects.create(
+            user=self.fellow_vendor_user,
+            full_name='Fellow Vendor Stall',
+            email=f'fellow_{self.suffix}@example.com',
+            role=UserProfile.ROLE_VENDOR,
+            location=self.it_park,
+        )
+        Product.objects.create(
+            vendor=self.fellow_vendor_profile,
+            name='Mangoes',
+            price='130.00',
+            category='PRODUCE',
+            is_active=True,
+        )
+
+        self.url = reverse('vendors:nearby')
+
+    def test_anonymous_redirected_to_login(self):
+        response = self.client.post(self.url, {'mode': 'typed', 'barangay': self.it_park.pk})
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('/login/', response.url)
+
+    def test_get_returns_405(self):
+        self.client.force_login(self.consumer_user)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 405)
+
+    def test_missing_csrf_token_rejected(self):
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.consumer_user)
+        response = csrf_client.post(self.url, {'mode': 'typed', 'barangay': self.it_park.pk})
+        self.assertEqual(response.status_code, 403)
+
+    def test_invalid_inputs_return_400_and_unknown_barangay_returns_404(self):
+        self.client.force_login(self.consumer_user)
+
+        for bad_payload in [
+            {'mode': 'gps', 'lat': '10.33', 'lng': '123.90', 'radius_km': '2'},
+            {'mode': 'live', 'lat': '10.33', 'lng': '123.90', 'radius_km': '0'},
+            {'mode': 'live', 'lat': '10.33', 'lng': '123.90', 'radius_km': '11'},
+            {'mode': 'live', 'lat': 'not-a-float', 'lng': '123.90', 'radius_km': '2'},
+            {'mode': 'live', 'lat': '95.0', 'lng': '123.90', 'radius_km': '2'},
+            {'mode': 'live', 'lat': '10.33', 'lng': '190.0', 'radius_km': '2'},
+            {'mode': 'typed', 'barangay': self.unlocated.pk, 'radius_km': '2'},
+        ]:
+            res = self.client.post(self.url, bad_payload)
+            self.assertEqual(res.status_code, 400, f"Expected 400 for {bad_payload}")
+            self.assertIn('no-store', res['Cache-Control'])
+
+        # Unknown barangay -> 404
+        res_404 = self.client.post(
+            self.url, {'mode': 'typed', 'barangay': 'Nonexistent Barangay XYZ', 'radius_km': '2'}
+        )
+        self.assertEqual(res_404.status_code, 404)
+
+    def test_live_coordinates_outside_cebu_return_400(self):
+        self.client.force_login(self.consumer_user)
+        # Manila coordinates (~570 km from Cebu)
+        response = self.client.post(
+            self.url,
+            {'mode': 'live', 'lat': '14.5995', 'lng': '120.9842', 'radius_km': '2'},
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('outside Cebu', response.json()['error'])
+
+    def test_valid_live_response_privacy_offset_and_no_persistence(self):
+        self.client.force_login(self.consumer_user)
+        session_before = dict(self.client.session.items())
+
+        response = self.client.post(
+            self.url,
+            {'mode': 'live', 'lat': '10.329712', 'lng': '123.907234', 'radius_km': '2'},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('no-store', response['Cache-Control'])
+
+        raw_text = response.content.decode('utf-8')
+        # Privacy: no email, username, or contact number anywhere in JSON
+        self.assertNotIn(self.vendor_profile.email, raw_text)
+        self.assertNotIn(self.vendor_user.username, raw_text)
+        self.assertNotIn('09179998888', raw_text)
+
+        data = response.json()
+        self.assertEqual(data['center']['label'], 'Your location (approximate)')
+        self.assertEqual(data['radius_km'], 2)
+
+        found = [v for v in data['vendors'] if v['id'] == self.vendor_profile.pk]
+        self.assertEqual(len(found), 1)
+        v_item = found[0]
+        # Offset must differ from centroid and stay within ~400 m
+        self.assertNotEqual(
+            (v_item['lat'], v_item['lng']),
+            (float(self.it_park.latitude), float(self.it_park.longitude)),
+        )
+        offset_km = haversine_km(self.it_park.latitude, self.it_park.longitude, v_item['lat'], v_item['lng'])
+        self.assertLessEqual(offset_km, 0.40)
+
+        # No coordinates persisted to session or user profile
+        self.assertEqual(dict(self.client.session.items()), session_before)
+        self.consumer_profile.refresh_from_db()
+        self.assertIsNone(self.consumer_profile.pinned_lat)
+        self.assertIsNone(self.consumer_profile.pinned_lng)
+
+    def test_vendor_only_sees_fellow_vendors_never_self_or_consumers(self):
+        self.client.force_login(self.vendor_user)
+        response = self.client.post(
+            self.url,
+            {'mode': 'typed', 'barangay': self.it_park.barangay_name, 'radius_km': '5'},
+        )
+        self.assertEqual(response.status_code, 200)
+        returned_ids = {v['id'] for v in response.json()['vendors']}
+        self.assertIn(self.fellow_vendor_profile.pk, returned_ids)
+        self.assertNotIn(self.vendor_profile.pk, returned_ids)
+        self.assertNotIn(self.consumer_profile.pk, returned_ids)
+
+    def test_vendor_can_pin_and_clear_approximate_location_and_consumer_blocked(self):
+        pin_url = reverse('vendors:pin_location')
+
+        # Consumer gets 403
+        self.client.force_login(self.consumer_user)
+        res_cons = self.client.post(pin_url, {'lat': '10.330123', 'lng': '123.907891'})
+        self.assertEqual(res_cons.status_code, 403)
+
+        # Vendor saves approximate pin (rounded to 3 decimals)
+        self.client.force_login(self.vendor_user)
+        res_save = self.client.post(pin_url, {'lat': '10.330123', 'lng': '123.907891'})
+        self.assertEqual(res_save.status_code, 200)
+        self.vendor_profile.refresh_from_db()
+        self.assertEqual(self.vendor_profile.pinned_lat, Decimal('10.330000'))
+        self.assertEqual(self.vendor_profile.pinned_lng, Decimal('123.908000'))
+
+        # Vendor clears pin
+        res_clear = self.client.post(pin_url, {'action': 'clear'})
+        self.assertEqual(res_clear.status_code, 200)
+        self.vendor_profile.refresh_from_db()
+        self.assertIsNone(self.vendor_profile.pinned_lat)
+        self.assertIsNone(self.vendor_profile.pinned_lng)
