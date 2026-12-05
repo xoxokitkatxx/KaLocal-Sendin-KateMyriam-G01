@@ -42,6 +42,18 @@ from io import BytesIO
 from django.core.files.base import ContentFile
 from PIL import Image, ImageOps
 
+import logging
+import re
+from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
+from django.contrib.sessions.models import Session
+from django.core.cache import cache
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.mail import send_mail
+from django.core.validators import validate_email
+
+logger = logging.getLogger(__name__)
+
 def _get_or_create_user_profile(user):
     """Helper to safely fetch or create a profile (e.g., for superusers)."""
     try:
@@ -217,6 +229,119 @@ def login_view(request):
 
     return render(request, 'accounts/login.html', {'form': form})
 
+def _invalidate_user_sessions(user):
+    """Sign out all active sessions belonging to `user` after a password reset."""
+    user_id_str = str(user.pk)
+    for session in Session.objects.filter(expire_date__gte=timezone.now()):
+        data = session.get_decoded()
+        if str(data.get('_auth_user_id')) == user_id_str:
+            session.delete()
+
+
+@require_POST
+def forgot_password_view(request):
+    # Logged-out users only
+    if request.user.is_authenticated:
+        return JsonResponse(
+            {'ok': False, 'errors': {'email': 'You are already logged in.'}},
+            status=400,
+        )
+
+    email = request.POST.get('email', '').strip().lower()
+    new_password = request.POST.get('new_password', '')
+    confirm_password = request.POST.get('confirm_password', '')
+
+    # Rate limits: 5 attempts / IP / 15 min AND 5 attempts / email / 1 hour
+    ip = (request.META.get('HTTP_X_FORWARDED_FOR', '').split(',')[0].strip()
+          or request.META.get('REMOTE_ADDR', 'unknown'))
+    ip_key = f'fp_ip:{ip}'
+    ip_hits = cache.get(ip_key, 0) + 1
+    cache.set(ip_key, ip_hits, timeout=15 * 60)
+
+    email_hits = 0
+    if email:
+        email_key = f'fp_email:{email}'
+        email_hits = cache.get(email_key, 0) + 1
+        cache.set(email_key, email_hits, timeout=60 * 60)
+
+    if ip_hits > 5 or email_hits > 5:
+        return JsonResponse(
+            {'ok': False, 'errors': {'email': 'Too many attempts. Please try again later.'}},
+            status=429,
+        )
+
+    errors = {}
+
+    # 1. Validate email format
+    try:
+        validate_email(email)
+    except DjangoValidationError:
+        errors['email'] = 'Enter a valid email address.'
+
+    # 2. Validate new password (>= 8 chars, at least one letter and one number)
+    if (
+        len(new_password) < 8
+        or not re.search(r'[A-Za-z]', new_password)
+        or not re.search(r'\d', new_password)
+    ):
+        errors['new_password'] = 'Use at least 8 characters with letters and numbers.'
+
+    # 3. Validate confirmation match
+    if new_password != confirm_password:
+        errors['confirm_password'] = 'Passwords do not match.'
+
+    if errors:
+        return JsonResponse({'ok': False, 'errors': errors}, status=400)
+
+    # Look up user by email (case-insensitive) without leaking role
+    matches = list(User.objects.filter(email__iexact=email)[:2])
+    if len(matches) == 0:
+        return JsonResponse(
+            {'ok': False, 'errors': {'email': "We couldn't find an account with that email."}},
+            status=400,
+        )
+    if len(matches) > 1:
+        return JsonResponse(
+            {'ok': False, 'errors': {'email': 'Unable to reset password for this email. Please contact support.'}},
+            status=400,
+        )
+
+    user = matches[0]
+
+    # Run Django's AUTH_PASSWORD_VALIDATORS (blocks similarity to username/email, common passwords)
+    try:
+        validate_password(new_password, user=user)
+    except DjangoValidationError as exc:
+        return JsonResponse(
+            {'ok': False, 'errors': {'new_password': exc.messages[0]}},
+            status=400,
+        )
+
+    with transaction.atomic():
+        user.set_password(new_password)
+        user.save(update_fields=['password'])
+
+    # Invalidate all existing sessions for this user
+    _invalidate_user_sessions(user)
+
+    # Audit log (user id, timestamp, IP — NEVER the password)
+    logger.info(
+        'Password reset completed for user_id=%s at %s from ip=%s',
+        user.pk,
+        timezone.now().isoformat(),
+        ip,
+    )
+
+    # Notification email (uses console backend safely if SMTP isn't configured yet)
+    send_mail(
+        subject='Your KaLocal password was changed',
+        message='Your Kal Local password was changed. If this wasn\'t you, contact support.',
+        from_email=None,
+        recipient_list=[user.email],
+        fail_silently=True,
+    )
+
+    return JsonResponse({'ok': True})
 
 @require_POST
 def logout_view(request):

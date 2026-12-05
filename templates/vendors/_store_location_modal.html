@@ -142,21 +142,28 @@
       </div>
 
       <div id="kl-sl-type-view" hidden>
-        <h2 style="font-size:32px;margin:0 0 6px;padding-right:40px">Choose your barangay</h2>
+        <h2 style="font-size:32px;margin:0 0 6px;padding-right:40px">Type in your location</h2>
         <p style="margin:0 0 14px;opacity:.8">We&rsquo;ll compute the approximate distance from this barangay center.</p>
-        <label for="kl-sl-brgy-select">Barangay</label>
-        <select id="kl-sl-brgy-select" class="kl-input">
+        <label for="kl-sl-brgy-input">Barangay</label>
+        <input type="text"
+               id="kl-sl-brgy-input"
+               list="kl-sl-brgy-datalist"
+               class="kl-input"
+               value="{{ profile.location.barangay_name }}"
+               placeholder="Type a Cebu City barangay..."
+               autocomplete="off">
+        <datalist id="kl-sl-brgy-datalist">
           {% for brgy in barangays %}
             {% if brgy.latitude and brgy.longitude %}
               <option value="{{ brgy.barangay_name }}"
                       data-lat="{{ brgy.latitude }}"
-                      data-lng="{{ brgy.longitude }}"
-                      {% if brgy.pk == profile.location.pk %}selected{% endif %}>
-                {{ brgy.barangay_name }}, {{ brgy.city }}
-              </option>
+                      data-lng="{{ brgy.longitude }}"></option>
             {% endif %}
           {% endfor %}
-        </select>
+        </datalist>
+        <p id="kl-sl-type-error" style="color:#B01C26;font-size:13px;font-weight:800;margin:8px 0 0" hidden>
+          Please choose a barangay from the list.
+        </p>
         <div style="display:flex;justify-content:space-between;margin-top:20px">
           <button type="button" id="kl-sl-type-back" class="kl-btn kl-btn--sm">Back</button>
           <button type="button" id="kl-sl-type-apply" class="kl-btn kl-btn--red kl-btn--sm">Show distance</button>

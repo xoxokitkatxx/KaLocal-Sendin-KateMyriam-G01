@@ -206,16 +206,43 @@
     $('#kl-sl-choose-view').prop('hidden', false);
   });
 
-  $('#kl-sl-type-apply').on('click', function () {
-    const $opt = $('#kl-sl-brgy-select option:selected');
-    const lat = parseFloat($opt.data('lat'));
-    const lng = parseFloat($opt.data('lng'));
+function applyTypedBarangay() {
+    const raw = $.trim($('#kl-sl-brgy-input').val()).toLowerCase();
+    let matchedOpt = null;
+    $('#kl-sl-brgy-datalist option').each(function () {
+      if (String($(this).val() || '').toLowerCase() === raw) {
+        matchedOpt = $(this);
+        return false;
+      }
+    });
+
+    if (!matchedOpt) {
+      $('#kl-sl-type-error').prop('hidden', false);
+      $('#kl-sl-brgy-input').trigger('focus');
+      return;
+    }
+
+    $('#kl-sl-type-error').prop('hidden', true);
+    const lat = parseFloat(matchedOpt.data('lat'));
+    const lng = parseFloat(matchedOpt.data('lng'));
     if (!isNaN(lat) && !isNaN(lng)) {
-      currentYou = { lat: Math.round(lat * 1000) / 1000, lng: Math.round(lng * 1000) / 1000, label: $opt.val() };
+      currentYou = {
+        lat: Math.round(lat * 1000) / 1000,
+        lng: Math.round(lng * 1000) / 1000,
+        label: matchedOpt.val(),
+      };
       $('#kl-sl-dist-val').css('font-size', '40px');
     }
     if (chooseModal) chooseModal.hide();
     drawScene();
+  }
+
+  $('#kl-sl-type-apply').on('click', applyTypedBarangay);
+  $('#kl-sl-brgy-input').on('keydown', function (e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      applyTypedBarangay();
+    }
   });
 
   // Keep stacked backdrops ordered cleanly above #vendorModal
