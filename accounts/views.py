@@ -37,6 +37,7 @@ from .selectors import (
     get_top_vendors_all,
 )
 from .templatetags.kalocal_tags import category_label, category_tag_class
+from django.template.loader import render_to_string
 
 def _get_or_create_user_profile(user):
     """Helper to safely fetch or create a profile (e.g., for superusers)."""
@@ -442,7 +443,7 @@ def community_feed_view(request):
             distinct=True,
         ),
     )
-    .order_by('-boost_count', '-created_at')
+    .order_by('-boost_count', '-created_at', '-pk')
     )
 
     if active_show == 'mine':
@@ -515,28 +516,162 @@ def community_post_boost_view(request, pk):
     profile = _get_or_create_user_profile(request.user)
     post = get_object_or_404(CommunityPost, pk=pk)
 
+    if post.author_id == profile.pk:
+        return JsonResponse({'error': 'You cannot boost your own post.'}, status=400)
+
     with transaction.atomic():
         existing = CommunityPostBoost.objects.filter(user=profile, post=post)
         if existing.exists():
             existing.delete()
             boosted = False
         else:
-            CommunityPostBoost.objects.create(
-                user=profile,
-                post=post,
-                is_seen=(post.author_id == profile.pk),
-            )
+            CommunityPostBoost.objects.create(user=profile, post=post, is_seen=False)
             boosted = True
         count = CommunityPostBoost.objects.filter(post=post).count()
 
     return JsonResponse({'boosted': boosted, 'count': count})
 
+
+@login_required
+@require_POST
+def community_post_seen_view(request, pk):
+    """Marks unseen boosts on the author's own post as seen and returns remaining total."""
+    profile = _get_or_create_user_profile(request.user)
+    post = get_object_or_404(CommunityPost, pk=pk, author=profile)
+
+    CommunityPostBoost.objects.filter(
+        post=post,
+        is_seen=False,
+    ).exclude(user=profile).update(is_seen=True)
+
+    remaining = (
+        CommunityPostBoost.objects.filter(post__author=profile, is_seen=False)
+        .exclude(user=profile)
+        .count()
+    )
+    return JsonResponse({'ok': True, 'total': remaining})
+
 @login_required
 def community_post_update_view(request, pk):
     profile = _get_or_create_user_profile(request.user)
-    # Ownership check: only the author can edit their own post
-    post = get_object_or_404(CommunityPost, pk=pk, author=profile)
+    is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
 
+    post = get_object_or_404(CommunityPost, pk=pk)
+    if post.author_id != profile.pk:
+        if is_ajax:
+            return JsonResponse({'ok': False, 'error': 'You can only edit your own posts.'}, status=403)
+        from django.http import Http404
+        raise Http404("Post not found")
+
+    if request.method == 'POST' and is_ajax:
+        content = request.POST.get('content', '').strip()
+        uploaded_images = request.FILES.getlist('images')
+        remove_ids = [
+            int(i) for i in request.POST.getlist('remove_image_ids') if str(i).isdecimal()
+        ]
+
+        remaining_existing = post.images.exclude(pk__in=remove_ids).count()
+        total_images = remaining_existing + len(uploaded_images)
+        errors = []
+
+        if not content and total_images == 0:
+            errors.append('Post must have text or at least one photo.')
+        if len(content) > 1000:
+            errors.append('Post content cannot exceed 1,000 characters.')
+        if total_images > MAX_POST_IMAGES:
+            errors.append(f'You can attach at most {MAX_POST_IMAGES} images.')
+
+        for img in uploaded_images:
+            if getattr(img, 'content_type', '') not in ALLOWED_IMAGE_TYPES:
+                errors.append(f'"{img.name}" is not a supported image type.')
+            if img.size > MAX_IMAGE_BYTES:
+                errors.append(f'"{img.name}" exceeds the 5 MB size limit.')
+
+        brgy_id = request.POST.get('barangay', '').strip()
+        post_barangay = post.barangay or profile.location
+        if brgy_id.isdecimal():
+            found_brgy = Location.objects.filter(pk=int(brgy_id)).first()
+            if found_brgy:
+                post_barangay = found_brgy
+
+        valid_categories = {code for code, _ in Product.CATEGORY_CHOICES}
+        category = request.POST.get('category', '').strip() or None
+        if category and category not in valid_categories:
+            errors.append('Invalid category selected.')
+
+        raw_price = request.POST.get('price', '').strip()
+        price = None
+        if raw_price:
+            try:
+                price = Decimal(raw_price)
+                if price < 0:
+                    errors.append('Price cannot be negative.')
+            except (InvalidOperation, ValueError):
+                errors.append('Enter a valid price.')
+
+        is_active = request.POST.get('is_active', '').lower() in ('1', 'true', 'on')
+
+        raw_lat = request.POST.get('lat', '').strip()
+        raw_lng = request.POST.get('lng', '').strip()
+        lat = lng = None
+        if raw_lat and raw_lng:
+            try:
+                f_lat, f_lng = float(raw_lat), float(raw_lng)
+                if not (math.isfinite(f_lat) and math.isfinite(f_lng)):
+                    raise ValueError()
+                if haversine_km(f_lat, f_lng, *CEBU_CITY_CENTER) > MAX_CEBU_DISTANCE_KM:
+                    errors.append('Pinned location must be within Cebu.')
+                else:
+                    lat = Decimal(f'{round(f_lat, 3):.3f}')
+                    lng = Decimal(f'{round(f_lng, 3):.3f}')
+            except ValueError:
+                errors.append('Invalid pinned coordinates.')
+
+        if errors:
+            return JsonResponse({'ok': False, 'errors': errors}, status=400)
+
+        with transaction.atomic():
+            post.content = content
+            post.barangay = post_barangay
+            post.category = category
+            post.price = price
+            post.is_active = is_active
+            post.latitude = lat
+            post.longitude = lng
+            post.save()
+            if remove_ids:
+                post.images.filter(pk__in=remove_ids).delete()
+            for img in uploaded_images:
+                CommunityPostImage.objects.create(post=post, image=img)
+
+        # Re-fetch annotated post so _post_card.html renders exact boost & unseen counts
+        refreshed = (
+            CommunityPost.objects.select_related('author', 'author__location', 'author__user', 'barangay')
+            .prefetch_related('images')
+            .annotate(
+                boost_count=Count('boosts', distinct=True),
+                user_boosted=Exists(CommunityPostBoost.objects.filter(post=OuterRef('pk'), user=profile)),
+                unseen_boost_count=Count(
+                    'boosts',
+                    filter=Q(boosts__is_seen=False) & ~Q(boosts__user=profile),
+                    distinct=True,
+                ),
+            )
+            .get(pk=post.pk)
+        )
+        card_html = render_to_string(
+            'community/_post_card.html',
+            {'post': refreshed, 'profile': profile},
+            request=request,
+        )
+        return JsonResponse({
+            'ok': True,
+            'post_id': refreshed.pk,
+            'is_active': refreshed.is_active,
+            'card_html': card_html,
+        })
+
+    # Fallback non-AJAX POST/GET (keeps existing tests working)
     if request.method == 'POST':
         form = CommunityPostForm(request.POST, instance=post)
         if form.is_valid():
@@ -547,29 +682,36 @@ def community_post_update_view(request, pk):
     else:
         form = CommunityPostForm(instance=post)
 
-    return render(request, 'community/post_form.html', {
-        'profile': profile,
-        'form': form,
-        'post': post,
-    })
+    return render(request, 'community/post_form.html', {'profile': profile, 'form': form, 'post': post})
 
 
 @login_required
 def community_post_delete_view(request, pk):
     profile = _get_or_create_user_profile(request.user)
-    # Ownership check: only the author can delete their own post
-    post = get_object_or_404(CommunityPost, pk=pk, author=profile)
+    is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+
+    post = get_object_or_404(CommunityPost, pk=pk)
+    if post.author_id != profile.pk:
+        if is_ajax:
+            return JsonResponse({'ok': False, 'error': 'You can only delete your own posts.'}, status=403)
+        from django.http import Http404
+        raise Http404("Post not found")
 
     if request.method == 'POST':
         with transaction.atomic():
             post.delete()
+        if is_ajax:
+            remaining = (
+                CommunityPostBoost.objects.filter(post__author=profile, is_seen=False)
+                .exclude(user=profile)
+                .count()
+            )
+            return JsonResponse({'ok': True, 'post_id': pk, 'total': remaining})
         messages.success(request, "Your post has been deleted.")
         return redirect('community:feed')
 
-    return render(request, 'community/post_confirm_delete.html', {
-        'profile': profile,
-        'post': post,
-    })
+    return render(request, 'community/post_confirm_delete.html', {'profile': profile, 'post': post})
+
 @login_required
 def chat_inbox_view(request, partner_id=None):
     profile = _get_or_create_user_profile(request.user)
