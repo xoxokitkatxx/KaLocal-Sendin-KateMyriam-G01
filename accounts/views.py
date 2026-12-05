@@ -10,9 +10,10 @@ from .models import UserProfile, Location, Product, CommunityPost, Message
 from .forms import (KaLocalRegistrationForm, UserProfileUpdateForm, ProductForm, CommunityPostForm, MessageForm, )
 from django.db import transaction
 from django.db.models import Q, Count
+from django.db.models import Exists, OuterRef
+from accounts.models import CommunityPostImage, CommunityPostBoost
 from django.views.decorators.http import require_GET, require_POST
 from django.http import JsonResponse
-from django.db.models import Q
 from django.views.decorators.http import require_POST
 from django.core.paginator import Paginator
 from django.views.decorators.http import require_GET, require_POST
@@ -33,8 +34,10 @@ from .selectors import (
     get_vendor_top_products,
     get_vendor_with_stats,
     nearby_vendors,
+    get_top_vendors_all,
 )
 from .templatetags.kalocal_tags import category_label, category_tag_class
+from django.template.loader import render_to_string
 
 def _get_or_create_user_profile(user):
     """Helper to safely fetch or create a profile (e.g., for superusers)."""
@@ -312,60 +315,363 @@ def product_delete_view(request, pk):
         'product': product
     })
 
+ALLOWED_IMAGE_TYPES = {'image/jpeg', 'image/png', 'image/webp', 'image/gif'}
+MAX_POST_IMAGES = 4
+MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB
+
+
 @login_required
 def community_feed_view(request):
     profile = _get_or_create_user_profile(request.user)
     barangays = Location.objects.all()
+    is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
 
     if request.method == 'POST':
-        form = CommunityPostForm(request.POST)
-        if form.is_valid():
+        content = request.POST.get('content', '').strip()
+        uploaded_images = request.FILES.getlist('images')
+        errors = []
+
+        if not content and not uploaded_images:
+            errors.append('Post content cannot be empty.')
+        if len(content) > 1000:
+            errors.append('Post content cannot exceed 1,000 characters.')
+        if len(uploaded_images) > MAX_POST_IMAGES:
+            errors.append(f'You can attach at most {MAX_POST_IMAGES} images.')
+
+        for img in uploaded_images:
+            if getattr(img, 'content_type', '') not in ALLOWED_IMAGE_TYPES:
+                errors.append(f'"{img.name}" is not a supported image type.')
+            if img.size > MAX_IMAGE_BYTES:
+                errors.append(f'"{img.name}" exceeds the 5 MB size limit.')
+
+        # Optional barangay (defaults to author's barangay)
+        brgy_id = request.POST.get('barangay', '').strip()
+        post_barangay = profile.location
+        if brgy_id.isdecimal():
+            found_brgy = Location.objects.filter(pk=int(brgy_id)).first()
+            if found_brgy:
+                post_barangay = found_brgy
+
+        # Optional category
+        valid_categories = {code for code, _ in Product.CATEGORY_CHOICES}
+        category = request.POST.get('category', '').strip() or None
+        if category and category not in valid_categories:
+            errors.append('Invalid category selected.')
+
+        # Optional price (> 0)
+        raw_price = request.POST.get('price', '').strip()
+        price = None
+        if raw_price:
+            try:
+                price = Decimal(raw_price)
+                if price <= 0:
+                    errors.append('Price must be greater than ₱0.00.')
+            except (InvalidOperation, ValueError):
+                errors.append('Enter a valid price.')
+
+        # Optional approximate pin (rounded to 3 decimals ~110 m)
+        raw_lat = request.POST.get('lat', '').strip()
+        raw_lng = request.POST.get('lng', '').strip()
+        lat = lng = None
+        if raw_lat and raw_lng:
+            try:
+                f_lat, f_lng = float(raw_lat), float(raw_lng)
+                if not (math.isfinite(f_lat) and math.isfinite(f_lng)):
+                    raise ValueError()
+                if haversine_km(f_lat, f_lng, *CEBU_CITY_CENTER) > MAX_CEBU_DISTANCE_KM:
+                    errors.append('Pinned location must be within Cebu.')
+                else:
+                    lat = Decimal(f'{round(f_lat, 3):.3f}')
+                    lng = Decimal(f'{round(f_lng, 3):.3f}')
+            except ValueError:
+                errors.append('Invalid pinned coordinates.')
+
+        if errors:
+            if is_ajax:
+                return JsonResponse({'ok': False, 'errors': errors}, status=400)
+            form = CommunityPostForm(request.POST)
+            form.is_valid()
+            if 'content' not in form.errors:
+                form.add_error('content', errors[0])
+            messages.error(request, errors[0])
+        else:
             with transaction.atomic():
-                post = form.save(commit=False)
-                post.author = profile  # Enforced server-side (never trust client input)
-                post.save()
-            messages.success(request, "Your post has been published to the Community Feed!")
+                post = CommunityPost.objects.create(
+                    author=profile,
+                    barangay=post_barangay,
+                    content=content,
+                    category=category,
+                    price=price,
+                    latitude=lat,
+                    longitude=lng,
+                )
+                for img in uploaded_images:
+                    CommunityPostImage.objects.create(post=post, image=img)
+            if is_ajax:
+                return JsonResponse({'ok': True, 'post_id': post.pk})
+            messages.success(request, 'Your post has been published to the Community Feed!')
             return redirect('community:feed')
-        messages.error(request, "Please fix the error below before posting.")
     else:
         form = CommunityPostForm()
 
-    active_filter = request.GET.get('filter', 'all')
-    location_param = request.GET.get('location', '')
+    # Read GET filters (also supports legacy ?filter=my_barangay|vendors for existing tests)
+    raw_show = request.GET.get('show') or request.GET.get('filter') or 'all'
+    show_map = {'my_barangay': 'mine', 'vendors': 'ven', 'consumers': 'con'}
+    active_show = show_map.get(raw_show, raw_show)
+    if active_show not in ('all', 'mine', 'ven', 'con', 'my_posts'):
+        active_show = 'all'
+
+    location_param = request.GET.get('location', '').strip()
+    category_param = request.GET.get('category', '').strip()
+    max_price_param = request.GET.get('max_price', '').strip()
+    date_param = request.GET.get('date', '').strip()
     selected_location = None
 
-    posts = CommunityPost.objects.select_related(
-        'author', 'author__location', 'author__user'
+    user_boost_subquery = CommunityPostBoost.objects.filter(
+        post=OuterRef('pk'),
+        user=profile,
+    )
+    posts = (
+    CommunityPost.objects.select_related('author', 'author__location', 'author__user', 'barangay')
+    .prefetch_related('images')
+    .annotate(
+        boost_count=Count('boosts', distinct=True),
+        user_boosted=Exists(user_boost_subquery),
+        unseen_boost_count=Count(
+            'boosts',
+            filter=Q(boosts__is_seen=False) & ~Q(boosts__user=profile),
+            distinct=True,
+        ),
+    )
+    .order_by('-boost_count', '-created_at', '-pk')
     )
 
-    if active_filter == 'my_barangay':
-        selected_location = profile.location
-        posts = posts.filter(author__location=profile.location)
-    elif active_filter == 'vendors':
+    if active_show == 'mine':
+        posts = posts.filter(
+            Q(barangay=profile.location) | Q(barangay__isnull=True, author__location=profile.location)
+        )
+    elif active_show == 'ven':
         posts = posts.filter(author__role=UserProfile.ROLE_VENDOR)
+    elif active_show == 'con':
+        posts = posts.filter(author__role=UserProfile.ROLE_CONSUMER)
+    elif active_show == 'my_posts':
+        posts = posts.filter(author=profile)
 
     if location_param and location_param != 'all' and location_param.isdecimal():
-        loc = Location.objects.filter(pk=location_param).first()
+        loc = Location.objects.filter(pk=int(location_param)).first()
         if loc:
             selected_location = loc
-            posts = posts.filter(author__location=loc)
+            posts = posts.filter(Q(barangay=loc) | Q(barangay__isnull=True, author__location=loc))
+
+    if category_param:
+        posts = posts.filter(category=category_param)
+
+    if max_price_param:
+        try:
+            max_price_val = Decimal(max_price_param)
+            if max_price_val > 0:
+                posts = posts.filter(price__isnull=False, price__lte=max_price_val)
+        except (InvalidOperation, ValueError):
+            pass
+
+    if date_param == 'today':
+        posts = posts.filter(created_at__date=timezone.localdate())
+    elif date_param == 'week':
+        posts = posts.filter(created_at__gte=timezone.now() - timedelta(days=7))
+    elif date_param == 'month':
+        posts = posts.filter(created_at__gte=timezone.now() - timedelta(days=30))
+
+    # Build preserved query string for Show links (keeps all other filter params)
+    filter_params = request.GET.copy()
+    filter_params.pop('show', None)
+    filter_params.pop('filter', None)
+    filter_qs = filter_params.urlencode()
+
+    posts = list(posts)
+    if active_show == 'my_posts':
+        CommunityPostBoost.objects.filter(
+            post__author=profile,
+            is_seen=False,
+    ).exclude(user=profile).update(is_seen=True)
 
     return render(request, 'community/feed.html', {
         'profile': profile,
         'barangays': barangays,
+        'categories': Product.CATEGORY_CHOICES,
         'selected_location': selected_location,
-        'active_filter': active_filter,
+        'active_show': active_show,
+        'category_param': category_param,
+        'max_price_param': max_price_param,
+        'date_param': date_param,
+        'filter_qs': filter_qs,
+        'today_display': timezone.localdate().strftime('%b %d, %Y'),
         'form': form,
         'posts': posts,
     })
 
 
 @login_required
-def community_post_update_view(request, pk):
+@require_POST
+def community_post_boost_view(request, pk):
     profile = _get_or_create_user_profile(request.user)
-    # Ownership check: only the author can edit their own post
+    post = get_object_or_404(CommunityPost, pk=pk)
+
+    if post.author_id == profile.pk:
+        return JsonResponse({'error': 'You cannot boost your own post.'}, status=400)
+
+    with transaction.atomic():
+        existing = CommunityPostBoost.objects.filter(user=profile, post=post)
+        if existing.exists():
+            existing.delete()
+            boosted = False
+        else:
+            CommunityPostBoost.objects.create(user=profile, post=post, is_seen=False)
+            boosted = True
+        count = CommunityPostBoost.objects.filter(post=post).count()
+
+    return JsonResponse({'boosted': boosted, 'count': count})
+
+
+@login_required
+@require_POST
+def community_post_seen_view(request, pk):
+    """Marks unseen boosts on the author's own post as seen and returns remaining total."""
+    profile = _get_or_create_user_profile(request.user)
     post = get_object_or_404(CommunityPost, pk=pk, author=profile)
 
+    CommunityPostBoost.objects.filter(
+        post=post,
+        is_seen=False,
+    ).exclude(user=profile).update(is_seen=True)
+
+    remaining = (
+        CommunityPostBoost.objects.filter(post__author=profile, is_seen=False)
+        .exclude(user=profile)
+        .count()
+    )
+    return JsonResponse({'ok': True, 'total': remaining})
+
+@login_required
+def community_post_update_view(request, pk):
+    profile = _get_or_create_user_profile(request.user)
+    is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+
+    post = get_object_or_404(CommunityPost, pk=pk)
+    if post.author_id != profile.pk:
+        if is_ajax:
+            return JsonResponse({'ok': False, 'error': 'You can only edit your own posts.'}, status=403)
+        from django.http import Http404
+        raise Http404("Post not found")
+
+    if request.method == 'POST' and is_ajax:
+        content = request.POST.get('content', '').strip()
+        uploaded_images = request.FILES.getlist('images')
+        remove_ids = [
+            int(i) for i in request.POST.getlist('remove_image_ids') if str(i).isdecimal()
+        ]
+
+        remaining_existing = post.images.exclude(pk__in=remove_ids).count()
+        total_images = remaining_existing + len(uploaded_images)
+        errors = []
+
+        if not content and total_images == 0:
+            errors.append('Post must have text or at least one photo.')
+        if len(content) > 1000:
+            errors.append('Post content cannot exceed 1,000 characters.')
+        if total_images > MAX_POST_IMAGES:
+            errors.append(f'You can attach at most {MAX_POST_IMAGES} images.')
+
+        for img in uploaded_images:
+            if getattr(img, 'content_type', '') not in ALLOWED_IMAGE_TYPES:
+                errors.append(f'"{img.name}" is not a supported image type.')
+            if img.size > MAX_IMAGE_BYTES:
+                errors.append(f'"{img.name}" exceeds the 5 MB size limit.')
+
+        brgy_id = request.POST.get('barangay', '').strip()
+        post_barangay = post.barangay or profile.location
+        if brgy_id.isdecimal():
+            found_brgy = Location.objects.filter(pk=int(brgy_id)).first()
+            if found_brgy:
+                post_barangay = found_brgy
+
+        valid_categories = {code for code, _ in Product.CATEGORY_CHOICES}
+        category = request.POST.get('category', '').strip() or None
+        if category and category not in valid_categories:
+            errors.append('Invalid category selected.')
+
+        raw_price = request.POST.get('price', '').strip()
+        price = None
+        if raw_price:
+            try:
+                price = Decimal(raw_price)
+                if price < 0:
+                    errors.append('Price cannot be negative.')
+            except (InvalidOperation, ValueError):
+                errors.append('Enter a valid price.')
+
+        is_active = request.POST.get('is_active', '').lower() in ('1', 'true', 'on')
+
+        raw_lat = request.POST.get('lat', '').strip()
+        raw_lng = request.POST.get('lng', '').strip()
+        lat = lng = None
+        if raw_lat and raw_lng:
+            try:
+                f_lat, f_lng = float(raw_lat), float(raw_lng)
+                if not (math.isfinite(f_lat) and math.isfinite(f_lng)):
+                    raise ValueError()
+                if haversine_km(f_lat, f_lng, *CEBU_CITY_CENTER) > MAX_CEBU_DISTANCE_KM:
+                    errors.append('Pinned location must be within Cebu.')
+                else:
+                    lat = Decimal(f'{round(f_lat, 3):.3f}')
+                    lng = Decimal(f'{round(f_lng, 3):.3f}')
+            except ValueError:
+                errors.append('Invalid pinned coordinates.')
+
+        if errors:
+            return JsonResponse({'ok': False, 'errors': errors}, status=400)
+
+        with transaction.atomic():
+            post.content = content
+            post.barangay = post_barangay
+            post.category = category
+            post.price = price
+            post.is_active = is_active
+            post.latitude = lat
+            post.longitude = lng
+            post.save()
+            if remove_ids:
+                post.images.filter(pk__in=remove_ids).delete()
+            for img in uploaded_images:
+                CommunityPostImage.objects.create(post=post, image=img)
+
+        # Re-fetch annotated post so _post_card.html renders exact boost & unseen counts
+        refreshed = (
+            CommunityPost.objects.select_related('author', 'author__location', 'author__user', 'barangay')
+            .prefetch_related('images')
+            .annotate(
+                boost_count=Count('boosts', distinct=True),
+                user_boosted=Exists(CommunityPostBoost.objects.filter(post=OuterRef('pk'), user=profile)),
+                unseen_boost_count=Count(
+                    'boosts',
+                    filter=Q(boosts__is_seen=False) & ~Q(boosts__user=profile),
+                    distinct=True,
+                ),
+            )
+            .get(pk=post.pk)
+        )
+        card_html = render_to_string(
+            'community/_post_card.html',
+            {'post': refreshed, 'profile': profile},
+            request=request,
+        )
+        return JsonResponse({
+            'ok': True,
+            'post_id': refreshed.pk,
+            'is_active': refreshed.is_active,
+            'card_html': card_html,
+        })
+
+    # Fallback non-AJAX POST/GET (keeps existing tests working)
     if request.method == 'POST':
         form = CommunityPostForm(request.POST, instance=post)
         if form.is_valid():
@@ -376,29 +682,36 @@ def community_post_update_view(request, pk):
     else:
         form = CommunityPostForm(instance=post)
 
-    return render(request, 'community/post_form.html', {
-        'profile': profile,
-        'form': form,
-        'post': post,
-    })
+    return render(request, 'community/post_form.html', {'profile': profile, 'form': form, 'post': post})
 
 
 @login_required
 def community_post_delete_view(request, pk):
     profile = _get_or_create_user_profile(request.user)
-    # Ownership check: only the author can delete their own post
-    post = get_object_or_404(CommunityPost, pk=pk, author=profile)
+    is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+
+    post = get_object_or_404(CommunityPost, pk=pk)
+    if post.author_id != profile.pk:
+        if is_ajax:
+            return JsonResponse({'ok': False, 'error': 'You can only delete your own posts.'}, status=403)
+        from django.http import Http404
+        raise Http404("Post not found")
 
     if request.method == 'POST':
         with transaction.atomic():
             post.delete()
+        if is_ajax:
+            remaining = (
+                CommunityPostBoost.objects.filter(post__author=profile, is_seen=False)
+                .exclude(user=profile)
+                .count()
+            )
+            return JsonResponse({'ok': True, 'post_id': pk, 'total': remaining})
         messages.success(request, "Your post has been deleted.")
         return redirect('community:feed')
 
-    return render(request, 'community/post_confirm_delete.html', {
-        'profile': profile,
-        'post': post,
-    })
+    return render(request, 'community/post_confirm_delete.html', {'profile': profile, 'post': post})
+
 @login_required
 def chat_inbox_view(request, partner_id=None):
     profile = _get_or_create_user_profile(request.user)
@@ -523,26 +836,37 @@ def chat_inbox_view(request, partner_id=None):
 @login_required
 @require_GET
 def chat_unread_count_view(request):
-    count = (
+    msg_count = (
         Message.objects.filter(receiver__user=request.user, is_read=False)
         .exclude(sender__user=request.user)
         .count()
     )
-    return JsonResponse({'count': count})
+    boost_count = (
+        CommunityPostBoost.objects.filter(post__author__user=request.user, is_seen=False)
+        .exclude(user__user=request.user)
+        .count()
+    )
+    return JsonResponse({'count': msg_count, 'boost_count': boost_count})
 
 @login_required
+@require_GET
 def top_vendors_view(request):
     profile = _get_or_create_user_profile(request.user)
     barangays = Location.objects.all()
 
+    barangay_param = request.GET.get('barangay', '').strip().lower()
+    is_all_cebu = (barangay_param == 'all')
     selected_barangay = profile.location
-    barangay_param = request.GET.get('barangay', '').strip()
-    if barangay_param.isdecimal():
-        matched = Location.objects.filter(pk=int(barangay_param)).first()
-        if matched:
-            selected_barangay = matched
 
-    vendors_qs = get_top_vendors(selected_barangay.pk)
+    if is_all_cebu:
+        vendors_qs = get_top_vendors_all(limit=50)
+    else:
+        if barangay_param.isdecimal():
+            matched = Location.objects.filter(pk=int(barangay_param)).first()
+            if matched:
+                selected_barangay = matched
+        vendors_qs = get_top_vendors(selected_barangay.pk)
+
     paginator = Paginator(vendors_qs, 9)
     page_obj = paginator.get_page(request.GET.get('page'))
 
@@ -550,6 +874,7 @@ def top_vendors_view(request):
         'profile': profile,
         'barangay': selected_barangay,
         'barangays': barangays,
+        'is_all_cebu': is_all_cebu,
         'page_obj': page_obj,
     })
 

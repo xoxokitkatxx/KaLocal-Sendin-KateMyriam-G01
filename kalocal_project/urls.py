@@ -10,6 +10,8 @@ community_patterns = (
         path('', account_views.community_feed_view, name='feed'),
         path('edit/<int:pk>/', account_views.community_post_update_view, name='post_update'),
         path('delete/<int:pk>/', account_views.community_post_delete_view, name='post_delete'),
+        path('boost/<int:pk>/', account_views.community_post_boost_view, name='post_boost'),
+        path('seen/<int:pk>/', account_views.community_post_seen_view, name='post_seen'),
     ],
     'community',
 )
