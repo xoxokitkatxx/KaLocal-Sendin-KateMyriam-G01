@@ -22,7 +22,7 @@ def _vendor_annotated_queryset():
     )
 
     return (
-        UserProfile.objects.filter(role=UserProfile.ROLE_VENDOR)
+        UserProfile.objects.filter(role=UserProfile.ROLE_VENDOR, is_active_member=True)
         .select_related('location')
         .annotate(
             active_count=Count(

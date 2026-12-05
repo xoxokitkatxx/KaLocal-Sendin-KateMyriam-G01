@@ -12,7 +12,7 @@
 {% endblock %}
 
 {% block sidebar %}
-  {% include 'includes/_sidebar_filters.html' %}
+  {% include 'includes/_vendor_sidebar.html' %}
 {% endblock %}
 
 {% block content %}
@@ -26,7 +26,6 @@
   </div>
   <div class="kl-row">
     <a href="{% url 'profile' %}" class="kl-btn kl-btn--sm">Edit Vendor Profile</a>
-    <a href="{% url 'product_create' %}" class="kl-btn kl-btn--red kl-btn--sm">+ Add New Product</a>
   </div>
 </section>
 
@@ -43,19 +42,47 @@
   </div>
   <div class="kl-card kl-stat kl-stat--blue">
     <div style="font-size:12px;font-weight:800;letter-spacing:.04em">STORE STATUS</div>
-    <div class="kl-stat-text">Active Directory Member</div>
+    {% if profile.is_active_member %}
+      <div class="kl-stat-text">Active Directory Member</div>
+    {% else %}
+      <div class="kl-stat-text" style="color:#64748b">Inactive</div>
+    {% endif %}
     <div style="font-size:13px;opacity:.8">Account ID: #{{ request.user.id }}</div>
-  </div>
+</div>
 </section>
 
 <section class="kl-card" id="my-listings">
-  <div class="kl-pagehead" style="margin-bottom:10px">
+  <div class="kl-pagehead" style="margin-bottom:14px">
     <h2 style="font-size:32px">My Product Listings</h2>
     <div class="kl-row">
-      <a href="{% url 'vendor_dashboard' %}" class="kl-btn {% if not is_active_only_filter %}kl-btn--blue {% endif %}kl-btn--sm">All ({{ total_products_count }})</a>
-      <a href="?active_only=1" class="kl-btn {% if is_active_only_filter %}kl-btn--blue {% endif %}kl-btn--sm">In Stock</a>
+      <a href="{% url 'vendor_dashboard' %}{% if request.GET.q %}?q={{ request.GET.q|urlencode }}{% endif %}"
+         class="kl-btn {% if not is_active_only_filter %}kl-btn--blue {% endif %}kl-btn--sm">
+        All ({{ total_products_count }})
+      </a>
+      <a href="?active_only=1{% if request.GET.q %}&q={{ request.GET.q|urlencode }}{% endif %}"
+         class="kl-btn {% if is_active_only_filter %}kl-btn--blue {% endif %}kl-btn--sm">
+        Active Products ({{ active_products_count }})
+      </a>
     </div>
   </div>
+
+  <form method="get" action="{% url 'vendor_dashboard' %}" style="margin-bottom:14px">
+    {% if is_active_only_filter %}<input type="hidden" name="active_only" value="1">{% endif %}
+    <input type="search"
+           name="q"
+           id="kl-vendor-product-search"
+           class="kl-input"
+           value="{{ request.GET.q|default:'' }}"
+           placeholder="Search my products..."
+           aria-label="Search my products">
+  </form>
+
+  {% if not profile.is_active_member %}
+    <div class="kl-note" role="status" style="margin-bottom:14px">
+      Your store is inactive, so all your products are hidden from consumers. Nothing was deleted.
+      <a href="{% url 'profile' %}" class="kl-link">Turn Active member back on to show them again.</a>
+    </div>
+  {% endif %}
 
   {% for product in products %}
     <div class="kl-listing">
@@ -67,24 +94,30 @@
       {% endif %}
 
       <div style="flex:1;min-width:180px">
-        <div class="kl-row" style="gap:6px;margin-bottom:4px">
+        <div style="font-weight:800;font-size:18px;margin-bottom:4px">{{ product.name }}</div>
+        <div class="kl-row" style="gap:6px">
           <span class="{{ product.category|category_tag_class }}">{{ product.get_category_display }}</span>
-          {% if not product.is_active %}<span class="kl-tag kl-tag--note">Inactive</span>{% endif %}
         </div>
-        <div style="font-weight:800;font-size:18px">{{ product.name }}</div>
-        <div style="font-size:14px;opacity:.8">Price: &#8369;{{ product.price }}</div>
       </div>
 
-      <div class="kl-row">
+      <div class="kl-row" style="gap:12px">
+        <span class="kl-price" style="font-size:24px;line-height:1">&#8369;{{ product.price|floatformat:2 }}</span>
+        {% if product.is_effectively_active %}
+          <span class="kl-tag">Active</span>
+        {% else %}
+          <span class="kl-tag kl-tag--inactive">Inactive</span>
+        {% endif %}
         <a href="{% url 'product_update' product.pk %}" class="kl-btn kl-btn--sm">Edit</a>
         <a href="{% url 'product_delete' product.pk %}" class="kl-btn kl-btn--red kl-btn--sm">Remove</a>
       </div>
     </div>
   {% empty %}
     <div class="kl-listing" style="justify-content:center;flex-direction:column;padding:32px;text-align:center">
-      {% if has_filters and total_products_count > 0 %}
-        <p style="margin:0 0 14px;font-weight:700">No listings match your current filters.</p>
-        <a href="{% url 'vendor_dashboard' %}" class="kl-btn kl-btn--sm">Clear Filters</a>
+      {% if request.GET.q %}
+        <p style="margin:0 0 14px;font-weight:700">No products match your search.</p>
+        <a href="{% url 'vendor_dashboard' %}" class="kl-btn kl-btn--sm">Clear Search</a>
+      {% elif is_active_only_filter %}
+        <p style="margin:0 0 14px;font-weight:700">No active products to show.</p>
       {% else %}
         <p style="margin:0 0 14px;font-weight:700">You haven&rsquo;t added any products yet.</p>
         <a href="{% url 'product_create' %}" class="kl-btn kl-btn--red kl-btn--sm">+ Add Your First Product</a>

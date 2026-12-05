@@ -14,7 +14,7 @@
       <span class="kl-avatar"
             style="background:{% if post.author.role == 'VENDOR' %}var(--red){% else %}var(--blue){% endif %}"
             aria-hidden="true">
-        {{ post.author.full_name|initial }}
+        {% if user.profile.profile_photo %}<img src="{{ user.profile.profile_photo.url }}" alt="">{% else %}{{ display_name|initial }}{% endif %}
       </span>
       <div>
         <div class="kl-row" style="gap:8px">

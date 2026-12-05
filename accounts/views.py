@@ -38,6 +38,9 @@ from .selectors import (
 )
 from .templatetags.kalocal_tags import category_label, category_tag_class
 from django.template.loader import render_to_string
+from io import BytesIO
+from django.core.files.base import ContentFile
+from PIL import Image, ImageOps
 
 def _get_or_create_user_profile(user):
     """Helper to safely fetch or create a profile (e.g., for superusers)."""
@@ -73,32 +76,21 @@ def dashboard_view(request):
     if profile.role == UserProfile.ROLE_VENDOR:
         all_vendor_products = Product.objects.filter(vendor=profile).select_related('vendor', 'vendor__location')
         total_products_count = all_vendor_products.count()
-        active_count = all_vendor_products.filter(is_active=True).count()
+        active_count = all_vendor_products.filter(is_active=True).count() if profile.is_active_member else 0
         is_active_only_filter = request.GET.get('active_only') == '1'
 
         products = all_vendor_products
         if is_active_only_filter:
-            products = products.filter(is_active=True)
+            products = products.filter(is_active=True) if profile.is_active_member else products.none()
         if q:
-            products = products.filter(Q(name__icontains=q) | Q(description__icontains=q))
-        if category:
-            products = products.filter(category=category)
-        if min_price:
-            try:
-                products = products.filter(price__gte=Decimal(min_price))
-            except (InvalidOperation, ValueError):
-                pass
-        if max_price:
-            try:
-                products = products.filter(price__lte=Decimal(max_price))
-            except (InvalidOperation, ValueError):
-                pass
-        if freshness == 'today':
-            products = products.filter(created_at__date=timezone.localdate())
-        elif freshness == '3days':
-            products = products.filter(created_at__gte=timezone.now() - timedelta(days=3))
-
-        has_filters = bool(q or category or min_price or max_price or freshness or is_active_only_filter)
+            matching_cats = [
+                code for code, label in Product.CATEGORY_CHOICES
+                if q.lower() in label.lower() or q.lower() in code.lower()
+            ]
+            products = products.filter(
+                Q(name__icontains=q) | Q(description__icontains=q) | Q(category__in=matching_cats)
+            )
+        has_filters = bool(q or is_active_only_filter)
         return render(request, 'dashboards/vendor_home.html', {
             'profile': profile,
             'barangays': barangays,
@@ -117,7 +109,7 @@ def dashboard_view(request):
     elif location_param and location_param.isdecimal():
         selected_location = Location.objects.filter(pk=location_param).first() or profile.location
 
-    products = Product.objects.filter(is_active=True).select_related('vendor', 'vendor__location')
+    products = Product.objects.visible().select_related('vendor', 'vendor__location')
     if selected_location is not None:
         products = products.filter(vendor__location=selected_location)
 
@@ -206,14 +198,18 @@ def profile_view(request):
     profile = _get_or_create_user_profile(request.user)
 
     if request.method == 'POST':
+        was_active = profile.is_active_member
         form = UserProfileUpdateForm(
             request.POST,
             instance=profile,
             user_instance=request.user
         )
         if form.is_valid():
-            form.save()
-            messages.success(request, "Your profile has been updated successfully!")
+            updated = form.save()
+            if updated.role == UserProfile.ROLE_VENDOR and was_active and not updated.is_active_member:
+                messages.success(request, "Changes saved · store set to inactive")
+            else:
+                messages.success(request, "Changes saved")
             return redirect('profile')
     else:
         form = UserProfileUpdateForm(
@@ -226,6 +222,55 @@ def profile_view(request):
         'form': form,
     })
 
+ALLOWED_AVATAR_TYPES = {'image/jpeg', 'image/png', 'image/webp'}
+
+@login_required
+@require_POST
+def profile_photo_upload_view(request):
+    profile = _get_or_create_user_profile(request.user)
+    photo = request.FILES.get('profile_photo')
+    if not photo:
+        return JsonResponse({'ok': False, 'error': 'Please choose an image file.'}, status=400)
+    if getattr(photo, 'content_type', '') not in ALLOWED_AVATAR_TYPES:
+        return JsonResponse({'ok': False, 'error': 'Only JPG, PNG, and WebP images are allowed.'}, status=400)
+    if photo.size > 5 * 1024 * 1024:
+        return JsonResponse({'ok': False, 'error': 'Image must be 5 MB or smaller.'}, status=400)
+
+    try:
+        img = Image.open(photo)
+        img = ImageOps.exif_transpose(img).convert('RGB')
+        img = ImageOps.fit(img, (400, 400), method=Image.Resampling.LANCZOS)
+        buf = BytesIO()
+        img.save(buf, format='JPEG', quality=88)
+    except Exception:
+        return JsonResponse({'ok': False, 'error': 'Invalid or corrupted image file.'}, status=400)
+
+    with transaction.atomic():
+        if profile.profile_photo:
+            profile.profile_photo.delete(save=False)
+        profile.profile_photo.save(
+            f'avatar_{profile.pk}.jpg',
+            ContentFile(buf.getvalue()),
+            save=True,
+        )
+
+    return JsonResponse({
+        'ok': True,
+        'photo_url': profile.profile_photo.url,
+        'message': 'Profile photo updated',
+    })
+
+
+@login_required
+@require_POST
+def profile_photo_remove_view(request):
+    profile = _get_or_create_user_profile(request.user)
+    with transaction.atomic():
+        if profile.profile_photo:
+            profile.profile_photo.delete(save=False)
+            profile.profile_photo = None
+            profile.save(update_fields=['profile_photo'])
+    return JsonResponse({'ok': True, 'message': 'Profile photo removed'})
 
 @login_required
 @require_POST

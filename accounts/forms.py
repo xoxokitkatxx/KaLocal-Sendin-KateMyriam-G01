@@ -96,7 +96,7 @@ class UserProfileUpdateForm(forms.ModelForm):
 
     class Meta:
         model = UserProfile
-        fields = ['full_name', 'email', 'location', 'contact_number', 'bio']
+        fields = ['full_name', 'email', 'location', 'contact_number', 'bio', 'is_active_member']
         widgets = {
             'full_name': forms.TextInput(attrs={'class': 'kl-input'}),
             'email': forms.EmailInput(attrs={'class': 'kl-input'}),

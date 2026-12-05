@@ -15,5 +15,7 @@ urlpatterns = [
     path('dashboard/vendor/product/delete/<int:pk>/', views.product_delete_view, name='product_delete'),
     path('profile/', views.profile_view, name='profile'),
     path('profile/edit/', views.profile_view, name='profile_edit'),
+    path('profile/photo/', views.profile_photo_upload_view, name='profile_photo_upload'),
+    path('profile/photo/remove/', views.profile_photo_remove_view, name='profile_photo_remove'),
     path('delete-account/', views.delete_account_view, name='delete_account'),
 ]
