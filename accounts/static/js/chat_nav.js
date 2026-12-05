@@ -36,18 +36,18 @@
 
   if (unreadUrl && $badge.length) {
     window.setInterval(function () {
-         $.getJSON(unreadUrl).done(function (data) {
-     if (data && typeof data.count !== 'undefined') {
-       updateUnreadUI(data.count);
-     }
-     if (data && typeof data.boost_count !== 'undefined') {
-       const $boostBadge = $('#kl-boost-badge');
-       const bCount = Math.max(0, parseInt(data.boost_count, 10) || 0);
-       $boostBadge.text(formatUnread(bCount));
-       $boostBadge.attr('aria-label', bCount + ' new post boosts');
-       $boostBadge.prop('hidden', bCount === 0);
-     }
-   });
+          $.getJSON(unreadUrl).done(function (data) {
+            if (data && typeof data.count !== 'undefined') {
+              updateUnreadUI(data.count);
+            }
+            if (data && typeof data.boost_count !== 'undefined') {
+              const $boostBadge = $('#kl-boost-badge');
+              const bCount = Math.max(0, parseInt(data.boost_count, 10) || 0);
+              $boostBadge.text(formatUnread(bCount));
+              $boostBadge.attr('aria-label', bCount + ' new post boosts');
+              $boostBadge.prop('hidden', bCount === 0);
+            }
+          });
     }, 20000);
   }
 

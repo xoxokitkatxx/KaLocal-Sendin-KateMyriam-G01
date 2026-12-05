@@ -22,12 +22,6 @@
     {% with qs_suffix=filter_qs %}
       <a href="{% url 'community:feed' %}?show=all{% if qs_suffix %}&{{ qs_suffix }}{% endif %}"
          class="kl-cat{% if active_show == 'all' %} is-active{% endif %}">All Posts</a>
-      <a href="{% url 'community:feed' %}?show=mine{% if qs_suffix %}&{{ qs_suffix }}{% endif %}"
-         class="kl-cat{% if active_show == 'mine' %} is-active{% endif %}">My Barangay</a>
-      <a href="{% url 'community:feed' %}?show=ven{% if qs_suffix %}&{{ qs_suffix }}{% endif %}"
-         class="kl-cat{% if active_show == 'ven' %} is-active{% endif %}">Vendors</a>
-      <a href="{% url 'community:feed' %}?show=con{% if qs_suffix %}&{{ qs_suffix }}{% endif %}"
-         class="kl-cat{% if active_show == 'con' %} is-active{% endif %}">Consumers</a>
       <a href="{% url 'community:feed' %}?show=my_posts{% if qs_suffix %}&{{ qs_suffix }}{% endif %}"
          class="kl-cat kl-cat--between{% if active_show == 'my_posts' %} is-active{% endif %}">
         <span>My Posts</span>
@@ -35,6 +29,12 @@
           <span class="kl-side-badge" aria-label="{{ unseen_boost_count }} new boosts">{{ unseen_boost_badge_text }}</span>
         {% endif %}
       </a> 
+      <a href="{% url 'community:feed' %}?show=mine{% if qs_suffix %}&{{ qs_suffix }}{% endif %}"
+         class="kl-cat{% if active_show == 'mine' %} is-active{% endif %}">My Barangay</a>
+      <a href="{% url 'community:feed' %}?show=ven{% if qs_suffix %}&{{ qs_suffix }}{% endif %}"
+         class="kl-cat{% if active_show == 'ven' %} is-active{% endif %}">Vendors</a>
+      <a href="{% url 'community:feed' %}?show=con{% if qs_suffix %}&{{ qs_suffix }}{% endif %}"
+         class="kl-cat{% if active_show == 'con' %} is-active{% endif %}">Consumers</a>
     {% endwith %}
   </div>
 
