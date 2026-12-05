@@ -4,6 +4,9 @@ from uuid import uuid4
 from django.urls import reverse
 from django.db import IntegrityError
 from .models import Location, Product, UserProfile, CommunityPost, Message
+from decimal import Decimal
+from .geo import haversine_km, vendor_point
+from .selectors import nearby_vendors
 
 
 class DashboardTests(TestCase):
@@ -512,3 +515,130 @@ class NoCacheAuthenticatedMiddlewareTests(TestCase):
         dashboard_response = self.client.get(reverse('dashboard'))
         self.assertEqual(dashboard_response.status_code, 302)
         self.assertIn(reverse('login'), dashboard_response['Location'])
+
+class NearbyVendorGeoTests(TestCase):
+    def setUp(self):
+        self.suffix = uuid4().hex
+        # IT Park / Lahug (verified centroid)
+        self.it_park = Location.objects.create(
+            barangay_name=f'IT-Park-{self.suffix}',
+            city='Cebu City',
+            latitude=Decimal('10.329700'),
+            longitude=Decimal('123.907200'),
+        )
+        # Mabolo (~1.9 km from IT Park)
+        self.mabolo = Location.objects.create(
+            barangay_name=f'Mabolo-{self.suffix}',
+            city='Cebu City',
+            latitude=Decimal('10.313800'),
+            longitude=Decimal('123.913700'),
+        )
+        # Pardo (~7.9 km from IT Park)
+        self.pardo = Location.objects.create(
+            barangay_name=f'Pardo-{self.suffix}',
+            city='Cebu City',
+            latitude=Decimal('10.279800'),
+            longitude=Decimal('123.855700'),
+        )
+        # Unlocated barangay (NULL coordinates)
+        self.unlocated = Location.objects.create(
+            barangay_name=f'Unverified-{self.suffix}',
+            city='Cebu City',
+            latitude=None,
+            longitude=None,
+        )
+
+    def _make_profile(self, prefix, role, location, pinned_lat=None, pinned_lng=None):
+        username = f'{prefix}_{self.suffix}'
+        user = User.objects.create_user(username=username, password='Password123!')
+        return UserProfile.objects.create(
+            user=user,
+            full_name=f'{prefix.title()} Store',
+            email=f'{username}@example.com',
+            role=role,
+            location=location,
+            pinned_lat=pinned_lat,
+            pinned_lng=pinned_lng,
+        )
+
+    def test_haversine_same_point_and_known_cebu_pair(self):
+        self.assertEqual(haversine_km(10.3297, 123.9072, 10.3297, 123.9072), 0.0)
+        dist = haversine_km(10.3297, 123.9072, 10.2798, 123.8557)
+        # Exact great-circle distance is ~7.9077 km (must be within 1%)
+        self.assertAlmostEqual(dist, 7.9077, delta=0.079)
+
+    def test_vendor_point_offset_is_deterministic_and_privacy_safe(self):
+        vendor = self._make_profile('offset_v', UserProfile.ROLE_VENDOR, self.it_park)
+        pt1 = vendor_point(vendor, self.it_park)
+        pt2 = vendor_point(vendor, self.it_park)
+        self.assertEqual(pt1, pt2)
+        self.assertNotEqual(pt1, (float(self.it_park.latitude), float(self.it_park.longitude)))
+
+        offset_km = haversine_km(self.it_park.latitude, self.it_park.longitude, pt1[0], pt1[1])
+        self.assertGreaterEqual(offset_km, 0.09)
+        self.assertLessEqual(offset_km, 0.40)
+
+    def test_vendor_point_uses_pinned_location_when_set(self):
+        vendor = self._make_profile(
+            'pinned_v',
+            UserProfile.ROLE_VENDOR,
+            self.unlocated,
+            pinned_lat=Decimal('10.330000'),
+            pinned_lng=Decimal('123.907000'),
+        )
+        pt = vendor_point(vendor, self.unlocated)
+        self.assertIsNotNone(pt)
+        self.assertNotEqual(pt, (10.330000, 123.907000))
+        dist = haversine_km(10.330000, 123.907000, pt[0], pt[1])
+        self.assertLessEqual(dist, 0.40)
+
+    def test_nearby_vendors_filters_by_radius_sorts_and_validates_slider_bounds(self):
+        near_v = self._make_profile('near_v', UserProfile.ROLE_VENDOR, self.it_park)
+        mid_v = self._make_profile('mid_v', UserProfile.ROLE_VENDOR, self.mabolo)
+        far_v = self._make_profile('far_v', UserProfile.ROLE_VENDOR, self.pardo)
+        for v in (near_v, mid_v, far_v):
+            Product.objects.create(vendor=v, name='Mango Pack', price='100.00', category='PRODUCE', is_active=True)
+
+        # Within 1 km: only IT Park vendor
+        r1 = [item['vendor'].pk for item in nearby_vendors(10.3297, 123.9072, radius_km=1)]
+        self.assertIn(near_v.pk, r1)
+        self.assertNotIn(mid_v.pk, r1)
+        self.assertNotIn(far_v.pk, r1)
+
+        # Within 3 km: IT Park then Mabolo (sorted nearest-first)
+        r3 = [item['vendor'].pk for item in nearby_vendors(10.3297, 123.9072, radius_km=3)]
+        self.assertIn(near_v.pk, r3)
+        self.assertIn(mid_v.pk, r3)
+        self.assertLess(r3.index(near_v.pk), r3.index(mid_v.pk))
+        self.assertNotIn(far_v.pk, r3)
+
+        # Within 10 km (slider max): includes Pardo vendor too
+        r10 = [item['vendor'].pk for item in nearby_vendors(10.3297, 123.9072, radius_km=10)]
+        self.assertIn(far_v.pk, r10)
+
+        # Outside 1..10 km raises ValueError
+        with self.assertRaises(ValueError):
+            nearby_vendors(10.3297, 123.9072, radius_km=0)
+        with self.assertRaises(ValueError):
+            nearby_vendors(10.3297, 123.9072, radius_km=11)
+
+    def test_nearby_vendors_excludes_inactive_null_coords_consumers_and_self(self):
+        active_v = self._make_profile('active_v', UserProfile.ROLE_VENDOR, self.it_park)
+        fellow_v = self._make_profile('fellow_v', UserProfile.ROLE_VENDOR, self.it_park)
+        inactive_v = self._make_profile('inactive_v', UserProfile.ROLE_VENDOR, self.it_park)
+        null_loc_v = self._make_profile('null_v', UserProfile.ROLE_VENDOR, self.unlocated)
+        consumer = self._make_profile('cons', UserProfile.ROLE_CONSUMER, self.it_park)
+
+        Product.objects.create(vendor=active_v, name='Ngohiong', price='120.00', category='FOOD', is_active=True)
+        Product.objects.create(vendor=fellow_v, name='Tinola', price='95.00', category='FOOD', is_active=True)
+        Product.objects.create(vendor=inactive_v, name='Old Item', price='50.00', category='FOOD', is_active=False)
+        Product.objects.create(vendor=null_loc_v, name='Mystery Item', price='80.00', category='OTHER', is_active=True)
+
+        results = nearby_vendors(10.3297, 123.9072, radius_km=5, exclude_vendor_id=active_v.pk)
+        returned_pks = {item['vendor'].pk for item in results}
+
+        self.assertIn(fellow_v.pk, returned_pks)
+        self.assertNotIn(active_v.pk, returned_pks)      # self excluded for fellow-vendors view
+        self.assertNotIn(inactive_v.pk, returned_pks)    # no active products
+        self.assertNotIn(null_loc_v.pk, returned_pks)    # NULL coordinates
+        self.assertNotIn(consumer.pk, returned_pks)      # never include consumers
