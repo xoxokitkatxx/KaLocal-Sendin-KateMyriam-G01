@@ -1,0 +1,119 @@
+{% load kalocal_tags %}
+<div class="modal fade kl-modal"
+     id="createPostModal"
+     tabindex="-1"
+     data-bs-backdrop="static"
+     data-bs-keyboard="false"
+     aria-labelledby="createPostTitle"
+     aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width:560px">
+    <div class="modal-content" style="position:relative">
+      <div style="padding:18px 24px;border-bottom:1px solid var(--line);text-align:center;position:relative">
+        <h2 id="createPostTitle" style="font-family:Nunito,sans-serif;font-weight:800;font-size:20px;color:var(--ink);margin:0">
+          Create post
+        </h2>
+        <button type="button" id="kl-post-close-btn" class="kl-modal-close" style="top:12px;right:14px" aria-label="Close">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+
+      <form id="kl-create-post-form"
+            method="post"
+            action="{% url 'community:feed' %}"
+            enctype="multipart/form-data"
+            style="padding:20px 24px">
+        {% csrf_token %}
+        <input type="hidden" id="kl-post-lat" name="lat" value="">
+        <input type="hidden" id="kl-post-lng" name="lng" value="">
+
+        <div id="kl-post-error" class="kl-note kl-note--error" role="alert" hidden style="margin-bottom:14px"></div>
+
+        <div class="kl-row" style="margin-bottom:10px">
+          <span class="kl-avatar"
+                style="background:{% if profile.role == 'VENDOR' %}var(--red){% else %}var(--blue){% endif %}"
+                aria-hidden="true">
+            {{ profile.full_name|initial }}
+          </span>
+          <div>
+            <div style="font-weight:800;font-size:15px">{{ profile.full_name }}</div>
+            <div style="font-size:12px;opacity:.7">Posting to the community</div>
+          </div>
+        </div>
+
+        <label for="kl-post-textarea" class="visually-hidden">What do you need Ka Local?</label>
+        <textarea id="kl-post-textarea"
+                  name="content"
+                  class="kl-post-textarea"
+                  maxlength="1000"
+                  placeholder="What do you need Ka Local?"></textarea>
+
+        <input type="file" id="kl-post-images" name="images" accept="image/*" multiple hidden>
+        <div id="kl-preview-strip" class="kl-preview-strip" aria-live="polite"></div>
+
+        <div class="kl-grid-2 kl-post-fields" style="gap:12px;margin-top:8px">
+          <div>
+            <label for="kl-post-brgy" style="margin-top:0">Barangay</label>
+            <select id="kl-post-brgy" name="barangay" class="kl-input">
+              {% for brgy in barangays %}
+                <option value="{{ brgy.pk }}"{% if brgy.pk == profile.location.pk %} selected{% endif %}>
+                  {{ brgy.barangay_name }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label for="kl-post-cat" style="margin-top:0">Category</label>
+            <select id="kl-post-cat" name="category" class="kl-input">
+              <option value="">None</option>
+              {% for code, label in categories %}
+                <option value="{{ code }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label for="kl-post-price" style="margin-top:0">Price (&#8369;)</label>
+            <input type="number" id="kl-post-price" name="price" class="kl-input" min="0.01" step="0.01" placeholder="Optional">
+          </div>
+          <div>
+            <label for="kl-post-date" style="margin-top:0">Date made</label>
+            <input type="text" id="kl-post-date" class="kl-input" value="{{ today_display }}" readonly>
+          </div>
+        </div>
+
+        <div id="kl-post-pin-status" style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;opacity:.8;margin-top:12px">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#C8202B" stroke-width="2" aria-hidden="true">
+            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+            <circle cx="12" cy="10" r="3"/>
+          </svg>
+          <span>No location pinned</span>
+        </div>
+
+        <div class="kl-add-bar">
+          <span style="font-weight:800;font-size:14px">Add to your post</span>
+          <div class="kl-row" style="gap:4px">
+            <button type="button" id="kl-add-photo-btn" class="kl-icon-btn" style="color:#1b8a4b" title="Add photos" aria-label="Add photos">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="3"/>
+                <circle cx="8.5" cy="8.5" r="1.5"/>
+                <path d="M21 15l-5-5L5 21"/>
+              </svg>
+            </button>
+            <button type="button" id="kl-add-pin-btn" class="kl-icon-btn" style="color:var(--red)" title="Pin location area" aria-label="Pin location area">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+                <circle cx="12" cy="10" r="3"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" id="kl-post-submit-btn" class="kl-btn kl-btn--red kl-btn--block" disabled>
+          Post
+        </button>
+      </form>
+    </div>
+  </div>
+</div>

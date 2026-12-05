@@ -1,0 +1,72 @@
+{% load kalocal_tags %}
+<article class="kl-card kl-post">
+  <div class="kl-row" style="justify-content:space-between;margin-bottom:12px">
+    <div class="kl-row">
+      <span class="kl-avatar"
+            style="background:{% if post.author.role == 'VENDOR' %}var(--red){% else %}var(--blue){% endif %}"
+            aria-hidden="true">
+        {{ post.author.full_name|initial }}
+      </span>
+      <div>
+        <div class="kl-row" style="gap:8px">
+          <strong>{{ post.author.full_name }}</strong>
+          <span class="kl-tag{% if post.author.role == 'VENDOR' %} kl-tag--red{% endif %}">
+            {% if post.author.role == 'VENDOR' %}Vendor{% else %}Consumer{% endif %}
+          </span>
+        </div>
+        <div style="font-size:13px;opacity:.75">
+          {% if post.barangay %}{{ post.barangay.barangay_name }}{% else %}{{ post.author.location.barangay_name }}{% endif %}
+          &middot; {{ post.created_at|timesince }} ago
+        </div>
+      </div>
+    </div>
+
+    {% if post.author_id == profile.pk %}
+      <div class="kl-row" style="gap:8px">
+        <a href="{% url 'community:post_update' post.pk %}" class="kl-btn kl-btn--sm">Edit</a>
+        <a href="{% url 'community:post_delete' post.pk %}" class="kl-btn kl-btn--danger kl-btn--sm">Delete</a>
+      </div>
+    {% endif %}
+  </div>
+
+  {% if post.content %}
+    <p style="font-size:16px;margin:0 0 12px;white-space:pre-line">{{ post.content }}</p>
+  {% endif %}
+
+  {% if post.category or post.price %}
+    <div class="kl-post-meta-row">
+      {% if post.category %}
+        <span class="{{ post.category|category_tag_class }}">{{ post.category|category_label }}</span>
+      {% endif %}
+      {% if post.price %}
+        <span class="kl-price" style="font-size:24px;line-height:1">&#8369;{{ post.price|floatformat:2 }}</span>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  {% if post.images.all %}
+    <div class="kl-post-gallery">
+      {% for img in post.images.all %}
+        <img src="{{ img.image.url }}" alt="Photo attached by {{ post.author.full_name }}">
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <div class="kl-row">
+    <button type="button"
+            class="kl-btn kl-btn--sm kl-boost-btn{% if post.user_boosted %} is-boosted{% endif %}"
+            data-boost-url="{% url 'community:post_boost' post.pk %}"
+            title="Boost post"
+            aria-label="Boost post"
+            aria-pressed="{% if post.user_boosted %}true{% else %}false{% endif %}">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 3 4 12h5v8h6v-8h5z"/>
+      </svg>
+      <span class="kl-boost-count">{{ post.boost_count }}</span>
+    </button>
+
+    {% if post.author_id != profile.pk %}
+      <a href="{% url 'chat:thread' post.author.pk %}" class="kl-btn kl-btn--sm">Message</a>
+    {% endif %}
+  </div>
+</article>
