@@ -6,7 +6,7 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.utils import timezone
-from .models import UserProfile, Location, Product, CommunityPost, Message
+from .models import UserProfile, Location, Product, CommunityPost, Message, ProductLike
 from .forms import (KaLocalRegistrationForm, UserProfileUpdateForm, ProductForm, CommunityPostForm, MessageForm, )
 from django.db import transaction
 from django.db.models import Q, Count
@@ -36,11 +36,23 @@ from .selectors import (
     nearby_vendors,
     get_top_vendors_all,
 )
-from .templatetags.kalocal_tags import category_label, category_tag_class
+from .templatetags.kalocal_tags import category_label, category_tag_class, initial, vendor_pic_color_class
 from django.template.loader import render_to_string
 from io import BytesIO
 from django.core.files.base import ContentFile
 from PIL import Image, ImageOps
+
+import logging
+import re
+from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
+from django.contrib.sessions.models import Session
+from django.core.cache import cache
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.mail import send_mail
+from django.core.validators import validate_email
+
+logger = logging.getLogger(__name__)
 
 def _get_or_create_user_profile(user):
     """Helper to safely fetch or create a profile (e.g., for superusers)."""
@@ -109,9 +121,23 @@ def dashboard_view(request):
     elif location_param and location_param.isdecimal():
         selected_location = Location.objects.filter(pk=location_param).first() or profile.location
 
-    products = Product.objects.visible().select_related('vendor', 'vendor__location')
+    liked_only = request.GET.get('liked') == '1'
+    liked_count = ProductLike.objects.filter(
+        user=profile,
+        product__is_active=True,
+        product__vendor__is_active_member=True,
+    ).count()
+
+    user_like_subquery = ProductLike.objects.filter(product=OuterRef('pk'), user=profile)
+    products = (
+        Product.objects.visible()
+        .select_related('vendor', 'vendor__location')
+        .annotate(user_liked=Exists(user_like_subquery))
+    )
     if selected_location is not None:
         products = products.filter(vendor__location=selected_location)
+    if liked_only:
+        products = products.filter(user_liked=True)
 
     if q:
         products = products.filter(
@@ -134,11 +160,29 @@ def dashboard_view(request):
     elif freshness == '3days':
         products = products.filter(created_at__gte=timezone.now() - timedelta(days=3))
 
-    has_filters = bool(q or category or min_price or max_price or freshness or location_param)
+    # Build preserved query strings for the All Barangays and Liked toggle buttons
+    liked_params = request.GET.copy()
+    if liked_only:
+        liked_params.pop('liked', None)
+    else:
+        liked_params['liked'] = '1'
+
+    all_brgy_params = request.GET.copy()
+    if selected_location is None:
+        all_brgy_params.pop('location', None)
+    else:
+        all_brgy_params['location'] = 'all'
+
+    has_filters = bool(q or category or min_price or max_price or freshness or location_param or liked_only)
     return render(request, 'dashboards/consumer_home.html', {
         'profile': profile,
         'barangays': barangays,
         'selected_location': selected_location,
+        'is_all_barangays': selected_location is None,
+        'liked_only': liked_only,
+        'liked_count': liked_count,
+        'liked_toggle_qs': liked_params.urlencode(),
+        'all_brgy_toggle_qs': all_brgy_params.urlencode(),
         'products': products,
         'has_filters': has_filters,
     })
@@ -185,6 +229,119 @@ def login_view(request):
 
     return render(request, 'accounts/login.html', {'form': form})
 
+def _invalidate_user_sessions(user):
+    """Sign out all active sessions belonging to `user` after a password reset."""
+    user_id_str = str(user.pk)
+    for session in Session.objects.filter(expire_date__gte=timezone.now()):
+        data = session.get_decoded()
+        if str(data.get('_auth_user_id')) == user_id_str:
+            session.delete()
+
+
+@require_POST
+def forgot_password_view(request):
+    # Logged-out users only
+    if request.user.is_authenticated:
+        return JsonResponse(
+            {'ok': False, 'errors': {'email': 'You are already logged in.'}},
+            status=400,
+        )
+
+    email = request.POST.get('email', '').strip().lower()
+    new_password = request.POST.get('new_password', '')
+    confirm_password = request.POST.get('confirm_password', '')
+
+    # Rate limits: 5 attempts / IP / 15 min AND 5 attempts / email / 1 hour
+    ip = (request.META.get('HTTP_X_FORWARDED_FOR', '').split(',')[0].strip()
+          or request.META.get('REMOTE_ADDR', 'unknown'))
+    ip_key = f'fp_ip:{ip}'
+    ip_hits = cache.get(ip_key, 0) + 1
+    cache.set(ip_key, ip_hits, timeout=15 * 60)
+
+    email_hits = 0
+    if email:
+        email_key = f'fp_email:{email}'
+        email_hits = cache.get(email_key, 0) + 1
+        cache.set(email_key, email_hits, timeout=60 * 60)
+
+    if ip_hits > 5 or email_hits > 5:
+        return JsonResponse(
+            {'ok': False, 'errors': {'email': 'Too many attempts. Please try again later.'}},
+            status=429,
+        )
+
+    errors = {}
+
+    # 1. Validate email format
+    try:
+        validate_email(email)
+    except DjangoValidationError:
+        errors['email'] = 'Enter a valid email address.'
+
+    # 2. Validate new password (>= 8 chars, at least one letter and one number)
+    if (
+        len(new_password) < 8
+        or not re.search(r'[A-Za-z]', new_password)
+        or not re.search(r'\d', new_password)
+    ):
+        errors['new_password'] = 'Use at least 8 characters with letters and numbers.'
+
+    # 3. Validate confirmation match
+    if new_password != confirm_password:
+        errors['confirm_password'] = 'Passwords do not match.'
+
+    if errors:
+        return JsonResponse({'ok': False, 'errors': errors}, status=400)
+
+    # Look up user by email (case-insensitive) without leaking role
+    matches = list(User.objects.filter(email__iexact=email)[:2])
+    if len(matches) == 0:
+        return JsonResponse(
+            {'ok': False, 'errors': {'email': "We couldn't find an account with that email."}},
+            status=400,
+        )
+    if len(matches) > 1:
+        return JsonResponse(
+            {'ok': False, 'errors': {'email': 'Unable to reset password for this email. Please contact support.'}},
+            status=400,
+        )
+
+    user = matches[0]
+
+    # Run Django's AUTH_PASSWORD_VALIDATORS (blocks similarity to username/email, common passwords)
+    try:
+        validate_password(new_password, user=user)
+    except DjangoValidationError as exc:
+        return JsonResponse(
+            {'ok': False, 'errors': {'new_password': exc.messages[0]}},
+            status=400,
+        )
+
+    with transaction.atomic():
+        user.set_password(new_password)
+        user.save(update_fields=['password'])
+
+    # Invalidate all existing sessions for this user
+    _invalidate_user_sessions(user)
+
+    # Audit log (user id, timestamp, IP — NEVER the password)
+    logger.info(
+        'Password reset completed for user_id=%s at %s from ip=%s',
+        user.pk,
+        timezone.now().isoformat(),
+        ip,
+    )
+
+    # Notification email (uses console backend safely if SMTP isn't configured yet)
+    send_mail(
+        subject='Your KaLocal password was changed',
+        message='Your Kal Local password was changed. If this wasn\'t you, contact support.',
+        from_email=None,
+        recipient_list=[user.email],
+        fail_silently=True,
+    )
+
+    return JsonResponse({'ok': True})
 
 @require_POST
 def logout_view(request):
@@ -359,6 +516,29 @@ def product_delete_view(request, pk):
     return render(request, 'accounts/product_confirm_delete.html', {
         'product': product
     })
+
+@login_required
+@require_POST
+def product_like_toggle_view(request, pk):
+    profile = _get_or_create_user_profile(request.user)
+    product = get_object_or_404(Product.objects.visible(), pk=pk)
+
+    with transaction.atomic():
+        existing = ProductLike.objects.filter(user=profile, product=product)
+        if existing.exists():
+            existing.delete()
+            liked = False
+        else:
+            ProductLike.objects.create(user=profile, product=product)
+            liked = True
+
+        liked_count = ProductLike.objects.filter(
+            user=profile,
+            product__is_active=True,
+            product__vendor__is_active_member=True,
+        ).count()
+
+    return JsonResponse({'liked': liked, 'count': liked_count})
 
 ALLOWED_IMAGE_TYPES = {'image/jpeg', 'image/png', 'image/webp', 'image/gif'}
 MAX_POST_IMAGES = 4
@@ -935,6 +1115,29 @@ def vendor_summary_view(request, pk):
         'maps_url': build_google_maps_url(vendor.location),
     })
 
+@login_required
+@require_GET
+def vendor_location_view(request, pk):
+    vendor = get_vendor_with_stats(pk)
+    lat = round(float(vendor.pinned_lat), 3) if vendor.pinned_lat is not None else None
+    lng = round(float(vendor.pinned_lng), 3) if vendor.pinned_lng is not None else None
+
+    response = JsonResponse({
+        'id': vendor.pk,
+        'name': vendor.full_name,
+        'initial': initial(vendor.full_name),
+        'color_class': vendor_pic_color_class(vendor.pk),
+        'category': category_label(vendor.primary_category),
+        'category_class': category_tag_class(vendor.primary_category),
+        'barangay': vendor.location.barangay_name,
+        'city': vendor.location.city,
+        'photo': vendor.profile_photo.url if vendor.profile_photo else None,
+        'lat': lat,
+        'lng': lng,
+        'profile_url': reverse('vendors:detail', args=[vendor.pk]),
+    })
+    response['Cache-Control'] = 'private, max-age=60'
+    return response
 
 @login_required
 @require_GET

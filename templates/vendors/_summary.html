@@ -27,13 +27,16 @@
         </svg>
         <span>{{ vendor.location.barangay_name }}, {{ vendor.location.city }}</span>
       </span>
-      <a href="{{ maps_url }}"
-         target="_blank"
-         rel="noopener noreferrer"
-         class="kl-btn kl-btn--sm"
-         style="min-height:32px;padding:4px 14px;font-size:13px">
-        View Location
-      </a>
+   <button type="button"
+           class="kl-btn kl-btn--sun kl-btn--sm kl-view-store-loc-btn"
+           data-location-url="{% url 'vendors:location' vendor.pk %}"
+           style="min-height:32px;padding:4px 14px;font-size:13px">
+     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+       <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+       <circle cx="12" cy="10" r="3"/>
+     </svg>
+     <span>View Location</span>
+   </button>
     </div>
   </div>
 </div>

@@ -133,3 +133,5 @@ if not DEBUG:
     CSRF_COOKIE_SECURE = True
 
 SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
+
+EMAIL_BACKEND = os.getenv('EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend')
