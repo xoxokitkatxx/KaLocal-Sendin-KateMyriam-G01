@@ -36,7 +36,7 @@ from .selectors import (
     nearby_vendors,
     get_top_vendors_all,
 )
-from .templatetags.kalocal_tags import category_label, category_tag_class
+from .templatetags.kalocal_tags import category_label, category_tag_class, initial, vendor_pic_color_class
 from django.template.loader import render_to_string
 from io import BytesIO
 from django.core.files.base import ContentFile
@@ -990,6 +990,29 @@ def vendor_summary_view(request, pk):
         'maps_url': build_google_maps_url(vendor.location),
     })
 
+@login_required
+@require_GET
+def vendor_location_view(request, pk):
+    vendor = get_vendor_with_stats(pk)
+    lat = round(float(vendor.pinned_lat), 3) if vendor.pinned_lat is not None else None
+    lng = round(float(vendor.pinned_lng), 3) if vendor.pinned_lng is not None else None
+
+    response = JsonResponse({
+        'id': vendor.pk,
+        'name': vendor.full_name,
+        'initial': initial(vendor.full_name),
+        'color_class': vendor_pic_color_class(vendor.pk),
+        'category': category_label(vendor.primary_category),
+        'category_class': category_tag_class(vendor.primary_category),
+        'barangay': vendor.location.barangay_name,
+        'city': vendor.location.city,
+        'photo': vendor.profile_photo.url if vendor.profile_photo else None,
+        'lat': lat,
+        'lng': lng,
+        'profile_url': reverse('vendors:detail', args=[vendor.pk]),
+    })
+    response['Cache-Control'] = 'private, max-age=60'
+    return response
 
 @login_required
 @require_GET

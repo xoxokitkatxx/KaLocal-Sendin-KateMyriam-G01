@@ -31,6 +31,7 @@ vendors_patterns = (
         path('nearby/', account_views.nearby_vendors_view, name='nearby'),
         path('pin-location/', account_views.vendor_pin_location_view, name='pin_location'),
         path('<int:pk>/summary/', account_views.vendor_summary_view, name='summary'),
+        path('<int:pk>/location/', account_views.vendor_location_view, name='location'),
         path('<int:pk>/', account_views.vendor_detail_view, name='detail'),
     ],
     'vendors',
