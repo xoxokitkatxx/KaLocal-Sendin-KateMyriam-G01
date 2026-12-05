@@ -6,7 +6,7 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.utils import timezone
-from .models import UserProfile, Location, Product, CommunityPost, Message
+from .models import UserProfile, Location, Product, CommunityPost, Message, ProductLike
 from .forms import (KaLocalRegistrationForm, UserProfileUpdateForm, ProductForm, CommunityPostForm, MessageForm, )
 from django.db import transaction
 from django.db.models import Q, Count
@@ -109,9 +109,23 @@ def dashboard_view(request):
     elif location_param and location_param.isdecimal():
         selected_location = Location.objects.filter(pk=location_param).first() or profile.location
 
-    products = Product.objects.visible().select_related('vendor', 'vendor__location')
+    liked_only = request.GET.get('liked') == '1'
+    liked_count = ProductLike.objects.filter(
+        user=profile,
+        product__is_active=True,
+        product__vendor__is_active_member=True,
+    ).count()
+
+    user_like_subquery = ProductLike.objects.filter(product=OuterRef('pk'), user=profile)
+    products = (
+        Product.objects.visible()
+        .select_related('vendor', 'vendor__location')
+        .annotate(user_liked=Exists(user_like_subquery))
+    )
     if selected_location is not None:
         products = products.filter(vendor__location=selected_location)
+    if liked_only:
+        products = products.filter(user_liked=True)
 
     if q:
         products = products.filter(
@@ -134,11 +148,29 @@ def dashboard_view(request):
     elif freshness == '3days':
         products = products.filter(created_at__gte=timezone.now() - timedelta(days=3))
 
-    has_filters = bool(q or category or min_price or max_price or freshness or location_param)
+    # Build preserved query strings for the All Barangays and Liked toggle buttons
+    liked_params = request.GET.copy()
+    if liked_only:
+        liked_params.pop('liked', None)
+    else:
+        liked_params['liked'] = '1'
+
+    all_brgy_params = request.GET.copy()
+    if selected_location is None:
+        all_brgy_params.pop('location', None)
+    else:
+        all_brgy_params['location'] = 'all'
+
+    has_filters = bool(q or category or min_price or max_price or freshness or location_param or liked_only)
     return render(request, 'dashboards/consumer_home.html', {
         'profile': profile,
         'barangays': barangays,
         'selected_location': selected_location,
+        'is_all_barangays': selected_location is None,
+        'liked_only': liked_only,
+        'liked_count': liked_count,
+        'liked_toggle_qs': liked_params.urlencode(),
+        'all_brgy_toggle_qs': all_brgy_params.urlencode(),
         'products': products,
         'has_filters': has_filters,
     })
@@ -359,6 +391,29 @@ def product_delete_view(request, pk):
     return render(request, 'accounts/product_confirm_delete.html', {
         'product': product
     })
+
+@login_required
+@require_POST
+def product_like_toggle_view(request, pk):
+    profile = _get_or_create_user_profile(request.user)
+    product = get_object_or_404(Product.objects.visible(), pk=pk)
+
+    with transaction.atomic():
+        existing = ProductLike.objects.filter(user=profile, product=product)
+        if existing.exists():
+            existing.delete()
+            liked = False
+        else:
+            ProductLike.objects.create(user=profile, product=product)
+            liked = True
+
+        liked_count = ProductLike.objects.filter(
+            user=profile,
+            product__is_active=True,
+            product__vendor__is_active_member=True,
+        ).count()
+
+    return JsonResponse({'liked': liked, 'count': liked_count})
 
 ALLOWED_IMAGE_TYPES = {'image/jpeg', 'image/png', 'image/webp', 'image/gif'}
 MAX_POST_IMAGES = 4
