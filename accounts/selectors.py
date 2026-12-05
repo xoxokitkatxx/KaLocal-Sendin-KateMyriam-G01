@@ -47,6 +47,12 @@ def get_top_vendors(barangay_id):
         .order_by('-active_count', '-total_likes', 'full_name')
     )
 
+def get_top_vendors_all(limit=50):
+    """Top vendors across all of Cebu City (capped at 50), ranked by active listings then likes."""
+    return (
+        _vendor_annotated_queryset()
+        .order_by('-active_count', '-total_likes', 'full_name')[:limit]
+    )
 
 def get_vendor_with_stats(vendor_pk):
     """Fetch a single VENDOR profile with stats, or raise 404 for non-vendors / invalid IDs."""

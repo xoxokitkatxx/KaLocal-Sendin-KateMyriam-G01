@@ -33,6 +33,7 @@ from .selectors import (
     get_vendor_top_products,
     get_vendor_with_stats,
     nearby_vendors,
+    get_top_vendors_all,
 )
 from .templatetags.kalocal_tags import category_label, category_tag_class
 
@@ -531,18 +532,24 @@ def chat_unread_count_view(request):
     return JsonResponse({'count': count})
 
 @login_required
+@require_GET
 def top_vendors_view(request):
     profile = _get_or_create_user_profile(request.user)
     barangays = Location.objects.all()
 
+    barangay_param = request.GET.get('barangay', '').strip().lower()
+    is_all_cebu = (barangay_param == 'all')
     selected_barangay = profile.location
-    barangay_param = request.GET.get('barangay', '').strip()
-    if barangay_param.isdecimal():
-        matched = Location.objects.filter(pk=int(barangay_param)).first()
-        if matched:
-            selected_barangay = matched
 
-    vendors_qs = get_top_vendors(selected_barangay.pk)
+    if is_all_cebu:
+        vendors_qs = get_top_vendors_all(limit=50)
+    else:
+        if barangay_param.isdecimal():
+            matched = Location.objects.filter(pk=int(barangay_param)).first()
+            if matched:
+                selected_barangay = matched
+        vendors_qs = get_top_vendors(selected_barangay.pk)
+
     paginator = Paginator(vendors_qs, 9)
     page_obj = paginator.get_page(request.GET.get('page'))
 
@@ -550,6 +557,7 @@ def top_vendors_view(request):
         'profile': profile,
         'barangay': selected_barangay,
         'barangays': barangays,
+        'is_all_cebu': is_all_cebu,
         'page_obj': page_obj,
     })
 

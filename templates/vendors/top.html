@@ -15,17 +15,25 @@
     <div>
       <h1>Top Vendors</h1>
       <p style="margin:4px 0 0">
-        Most active vendors in <strong>{{ barangay.barangay_name }}</strong>, ranked by active listings and likes received
+        Most active vendors in
+        <strong>{% if is_all_cebu %}All Cebu City (Top 50){% else %}{{ barangay.barangay_name }}{% endif %}</strong>,
+        ranked by active listings and likes received
       </p>
     </div>
-    <button type="button"
-            class="kl-btn kl-btn--yellow kl-btn--sm"
-            data-bs-toggle="collapse"
-            data-bs-target="#barangaySwitcher"
-            aria-expanded="false"
-            aria-controls="barangaySwitcher">
-      Switch Barangay
-    </button>
+    <div class="kl-row">
+      <a href="{% url 'vendors:top' %}?barangay=all"
+         class="kl-btn {% if is_all_cebu %}kl-btn--blue {% endif %}kl-btn--sm">
+        All
+      </a>
+      <button type="button"
+              class="kl-btn kl-btn--yellow kl-btn--sm"
+              data-bs-toggle="collapse"
+              data-bs-target="#barangaySwitcher"
+              aria-expanded="false"
+              aria-controls="barangaySwitcher">
+        Switch Barangay
+      </button>
+    </div>
   </div>
 
   <div class="collapse" id="barangaySwitcher">
@@ -58,13 +66,13 @@
   {% if page_obj.has_other_pages %}
     <nav class="kl-row" aria-label="Top vendors pagination" style="justify-content:center;margin-top:28px">
       {% if page_obj.has_previous %}
-        <a href="?barangay={{ barangay.pk }}&page={{ page_obj.previous_page_number }}" class="kl-btn kl-btn--sm">&larr; Previous</a>
+        <a href="?barangay={% if is_all_cebu %}all{% else %}{{ barangay.pk }}{% endif %}&page={{ page_obj.previous_page_number }}" class="kl-btn kl-btn--sm">&larr; Previous</a>
       {% endif %}
       <span style="font-weight:800;font-size:14px">
         Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
       </span>
       {% if page_obj.has_next %}
-        <a href="?barangay={{ barangay.pk }}&page={{ page_obj.next_page_number }}" class="kl-btn kl-btn--sm">Next &rarr;</a>
+        <a href="?barangay={% if is_all_cebu %}all{% else %}{{ barangay.pk }}{% endif %}&page={{ page_obj.next_page_number }}" class="kl-btn kl-btn--sm">Next &rarr;</a>
       {% endif %}
     </nav>
   {% endif %}
