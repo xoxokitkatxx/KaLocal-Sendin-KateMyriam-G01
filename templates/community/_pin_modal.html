@@ -1,0 +1,36 @@
+<div class="modal fade kl-modal kl-modal-stacked"
+     id="postPinModal"
+     tabindex="-1"
+     aria-labelledby="postPinTitle"
+     aria-hidden="true"
+     data-default-lat="{{ profile.location.latitude|default:'10.3157' }}"
+     data-default-lng="{{ profile.location.longitude|default:'123.8854' }}">
+  <div class="modal-dialog modal-dialog-centered" style="max-width:600px">
+    <div class="modal-content" style="position:relative;padding:24px">
+      <button type="button" class="kl-modal-close" data-bs-dismiss="modal" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+      <h2 id="postPinTitle" style="font-family:Nunito,sans-serif;font-weight:800;font-size:20px;color:var(--ink);text-align:center;margin:0 0 8px">
+        Pin your location area
+      </h2>
+      <p style="margin:0 0 14px;font-size:13px;opacity:.8;text-align:center">
+        Click anywhere on the map to set an approximate area (rounded to ~110 m). Your exact address is never shown, and your live device location is never tracked.
+      </p>
+      <div id="kl-post-pin-alert" class="kl-note" role="status" aria-live="polite" hidden style="margin-bottom:12px"></div>
+      <div class="kl-lm-map" style="min-height:280px">
+        <div id="kl-post-pin-map" style="min-height:280px" role="region" aria-label="Map for pinning post location area"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:16px;flex-wrap:wrap">
+        <div class="kl-row" style="gap:8px">
+          <button type="button" id="kl-post-pin-live" class="kl-btn kl-btn--yellow kl-btn--sm">Use my current area</button>
+          <button type="button" id="kl-post-pin-clear" class="kl-btn kl-btn--sm">Clear pin</button>
+          <button type="button" class="kl-btn kl-btn--sm" data-bs-dismiss="modal">Cancel</button>
+        </div>
+        <button type="button" id="kl-post-pin-save" class="kl-btn kl-btn--red kl-btn--sm">Save approximate pin</button>
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,174 @@
+<!-- Stacked Modal 1: Store Location (You + Store only) -->
+<div class="modal fade kl-modal kl-sl-modal"
+     id="storeLocationModal"
+     tabindex="-1"
+     aria-labelledby="storeLocationTitle"
+     aria-hidden="true"
+     data-user-brgy-name="{{ profile.location.barangay_name }}"
+     data-user-brgy-lat="{{ profile.location.latitude|default:'' }}"
+     data-user-brgy-lng="{{ profile.location.longitude|default:'' }}">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable kl-sl-dialog">
+    <div class="modal-content" style="position:relative">
+      <button type="button" class="kl-modal-close" data-bs-dismiss="modal" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+
+      <div class="modal-body" style="padding:26px">
+        <h2 id="storeLocationTitle" style="font-size:34px;margin:0 0 4px;padding-right:42px">Store location</h2>
+        <p style="margin:0 0 18px;font-size:13px;opacity:.78">
+          Approximate positions &middot; your location is used once and not tracked
+        </p>
+
+        <!-- Loading state -->
+        <div id="kl-sl-loading" style="text-align:center;padding:48px 16px" hidden>
+          <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Loading...</span>
+          </div>
+          <p style="margin:12px 0 0;font-weight:700;opacity:.75">Finding your location...</p>
+        </div>
+
+        <!-- Empty state (vendor has no pinned store area) -->
+        <div id="kl-sl-empty" style="text-align:center;padding:44px 16px" hidden>
+          <p style="margin:0;font-weight:800;font-size:16px;opacity:.8">
+            This vendor hasn&rsquo;t pinned a store area yet.
+          </p>
+        </div>
+
+        <!-- Main 2-column map + info panel -->
+        <div id="kl-sl-content" class="kl-sl-grid" hidden>
+          <div>
+            <div class="kl-sl-map-wrap">
+              <div id="kl-sl-map" role="region" aria-label="Map showing your approximate location and the vendor store area"></div>
+              <div class="kl-lm-legend" aria-hidden="true">
+                <span class="kl-lm-legend-chip">
+                  <span style="width:10px;height:10px;border-radius:50%;background:var(--red);display:inline-block"></span>
+                  You
+                </span>
+                <span class="kl-lm-legend-chip">
+                  <span style="width:10px;height:10px;border-radius:50%;background:var(--yellow);border:2px solid var(--navy);display:inline-block"></span>
+                  Store
+                </span>
+              </div>
+            </div>
+            <p style="font-size:12px;opacity:.75;margin:8px 0 0">
+              Approximate positions. Not real-time. Map data &copy; OpenStreetMap contributors.
+            </p>
+          </div>
+
+          <div class="kl-sl-panel">
+            <!-- 1. Distance Card -->
+            <div class="kl-sl-card">
+              <div style="font-size:12px;font-weight:800;opacity:.7;margin-bottom:4px">Distance</div>
+              <div id="kl-sl-dist-val" aria-live="polite" style="font:400 40px/1.1 Lobster,cursive;color:var(--red)">
+                &mdash;
+              </div>
+              <div id="kl-sl-dist-sub" style="font-size:13px;opacity:.78;margin-top:4px">
+                from your approximate location
+              </div>
+              <button type="button" id="kl-sl-get-loc-btn" class="kl-btn kl-btn--yellow kl-btn--sm" style="margin-top:12px;min-height:36px;font-size:13px">
+                Get my location
+              </button>
+            </div>
+
+            <!-- 2. Store Card -->
+            <div class="kl-sl-card">
+              <div style="font-size:12px;font-weight:800;opacity:.7;margin-bottom:8px">Store</div>
+              <div style="display:flex;gap:12px;align-items:center">
+                <div id="kl-sl-store-pic" class="kl-sl-store-pic" aria-hidden="true">K</div>
+                <div style="min-width:0;flex:1">
+                  <div id="kl-sl-store-name" style="font-weight:800;font-size:16px"></div>
+                  <div style="margin:4px 0">
+                    <span id="kl-sl-store-cat" class="kl-tag"></span>
+                  </div>
+                  <div id="kl-sl-store-brgy" style="font-size:13px;opacity:.78"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. You Card -->
+            <div class="kl-sl-card">
+              <div style="font-size:12px;font-weight:800;opacity:.7;margin-bottom:8px">You</div>
+              <div style="display:flex;align-items:center;gap:8px;font-weight:800;font-size:14px">
+                <span style="width:12px;height:12px;border-radius:50%;background:var(--red);flex:none;display:inline-block"></span>
+                <span id="kl-sl-you-label">Your approximate area</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="kl-row kl-sl-footer" style="justify-content:flex-end;margin-top:20px;gap:10px">
+          <a href="#" id="kl-sl-profile-btn" class="kl-btn kl-btn--blue kl-btn--sm">Go to Vendor&rsquo;s Profile</a>
+          <button type="button" class="kl-btn kl-btn--red kl-btn--sm" data-bs-dismiss="modal">Done</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Stacked Modal 2: "Where should we look?" (opened by "Get my location") -->
+<div class="modal fade kl-modal kl-sl-choose-modal"
+     id="storeChooseLocModal"
+     tabindex="-1"
+     aria-labelledby="storeChooseLocTitle"
+     aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content" style="position:relative;padding:28px">
+      <button type="button" class="kl-modal-close" data-bs-dismiss="modal" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+
+      <div id="kl-sl-choose-view">
+        <h2 id="storeChooseLocTitle" style="font-size:34px;margin:0 0 6px;padding-right:40px">Where should we look?</h2>
+        <p style="margin:0 0 20px;opacity:.8">Choose how KaLocal finds your approximate distance to this store.</p>
+        <div class="kl-grid-2">
+          <button type="button" id="kl-sl-use-live" class="kl-lm-option">
+            <div style="font-weight:800;font-size:18px;margin-bottom:6px">Use my live location</div>
+            <p style="margin:0 0 16px;font-size:14px;opacity:.8">One-time and approximate. Your location is not tracked.</p>
+            <span class="kl-btn kl-btn--yellow kl-btn--block kl-btn--sm" aria-hidden="true">Use live location</span>
+          </button>
+          <button type="button" id="kl-sl-open-type" class="kl-lm-option">
+            <div style="font-weight:800;font-size:18px;margin-bottom:6px">Type in my location</div>
+            <p style="margin:0 0 16px;font-size:14px;opacity:.8">Enter your barangay.</p>
+            <span class="kl-btn kl-btn--block kl-btn--sm" aria-hidden="true">Type my location</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="kl-sl-type-view" hidden>
+        <h2 style="font-size:32px;margin:0 0 6px;padding-right:40px">Type in your location</h2>
+        <p style="margin:0 0 14px;opacity:.8">We&rsquo;ll compute the approximate distance from this barangay center.</p>
+        <label for="kl-sl-brgy-input">Barangay</label>
+        <input type="text"
+               id="kl-sl-brgy-input"
+               list="kl-sl-brgy-datalist"
+               class="kl-input"
+               value="{{ profile.location.barangay_name }}"
+               placeholder="Type a Cebu City barangay..."
+               autocomplete="off">
+        <datalist id="kl-sl-brgy-datalist">
+          {% for brgy in barangays %}
+            {% if brgy.latitude and brgy.longitude %}
+              <option value="{{ brgy.barangay_name }}"
+                      data-lat="{{ brgy.latitude }}"
+                      data-lng="{{ brgy.longitude }}"></option>
+            {% endif %}
+          {% endfor %}
+        </datalist>
+        <p id="kl-sl-type-error" style="color:#B01C26;font-size:13px;font-weight:800;margin:8px 0 0" hidden>
+          Please choose a barangay from the list.
+        </p>
+        <div style="display:flex;justify-content:space-between;margin-top:20px">
+          <button type="button" id="kl-sl-type-back" class="kl-btn kl-btn--sm">Back</button>
+          <button type="button" id="kl-sl-type-apply" class="kl-btn kl-btn--red kl-btn--sm">Show distance</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

@@ -10,6 +10,8 @@ community_patterns = (
         path('', account_views.community_feed_view, name='feed'),
         path('edit/<int:pk>/', account_views.community_post_update_view, name='post_update'),
         path('delete/<int:pk>/', account_views.community_post_delete_view, name='post_delete'),
+        path('boost/<int:pk>/', account_views.community_post_boost_view, name='post_boost'),
+        path('seen/<int:pk>/', account_views.community_post_seen_view, name='post_seen'),
     ],
     'community',
 )
@@ -26,7 +28,10 @@ chat_patterns = (
 vendors_patterns = (
     [
         path('top/', account_views.top_vendors_view, name='top'),
+        path('nearby/', account_views.nearby_vendors_view, name='nearby'),
+        path('pin-location/', account_views.vendor_pin_location_view, name='pin_location'),
         path('<int:pk>/summary/', account_views.vendor_summary_view, name='summary'),
+        path('<int:pk>/location/', account_views.vendor_location_view, name='location'),
         path('<int:pk>/', account_views.vendor_detail_view, name='detail'),
     ],
     'vendors',

@@ -36,7 +36,11 @@
         <span class="kl-avatar"
               style="width:32px;height:32px;font-size:13px;background:{% if contact.role == 'VENDOR' %}var(--blue){% else %}var(--red){% endif %}"
               aria-hidden="true">
-          {{ contact.full_name|initial }}
+          {% if contact.profile_photo %}
+            <img src="{{ contact.profile_photo.url }}" alt="">
+          {% else %}
+            {{ contact.full_name|initial }}
+          {% endif %}
         </span>
         <div style="min-width:0;flex:1">
           <div style="font-weight:800;font-size:14px">{{ contact.full_name }}</div>
@@ -64,7 +68,11 @@
         <span class="kl-avatar"
               style="background:{% if c.partner.role == 'VENDOR' %}var(--blue){% else %}var(--red){% endif %}"
               aria-hidden="true">
-          {{ c.partner.full_name|initial }}
+          {% if c.partner.profile_photo %}
+            <img src="{{ c.partner.profile_photo.url }}" alt="">
+          {% else %}
+            {{ c.partner.full_name|initial }}
+          {% endif %}
         </span>
         <div style="min-width:0;flex:1">
           <div style="font-weight:800;font-size:15px">{{ c.partner.full_name }}</div>

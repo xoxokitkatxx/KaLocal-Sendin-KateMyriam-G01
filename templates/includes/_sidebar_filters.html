@@ -1,5 +1,5 @@
 {% load kalocal_tags %}
-<aside class="kl-side" aria-label="Filters and navigation">
+<aside class="kl-side kl-side--vendor" aria-label="Filters and navigation">
   <style>
     button.kl-cat{width:100%;text-align:left;border:0;background:transparent;cursor:pointer;font:inherit}
     button.kl-cat:hover{background:var(--sun-tint)}
@@ -8,19 +8,21 @@
   </style>
 
   <!-- 1. User Card -->
-  <div class="kl-side-section">
-    <div class="kl-row" style="flex-wrap:nowrap">
-      <span class="kl-avatar" style="width:52px;height:52px;font-size:20px" aria-hidden="true">
-        {{ profile.full_name|initial }}
-      </span>
-      <div style="min-width:0">
-        <div style="font-weight:800;font-size:19px;line-height:1.2">{{ profile.full_name }}</div>
-        <div style="font-size:13px;opacity:.75;margin:2px 0 6px">@{{ request.user.username }}</div>
-        {% if profile.role == 'VENDOR' %}
-          <span class="kl-tag kl-tag--red">Local Vendor</span>
+    <div class="kl-side-section">
+    <div class="kl-vendor-id">
+      <span class="kl-avatar kl-avatar--74" aria-hidden="true">
+        {% if profile.profile_photo %}
+          <img src="{{ profile.profile_photo.url }}" alt="{{ profile.full_name }}">
         {% else %}
-          <span class="kl-tag">Consumer</span>
+          {{ profile.full_name|initial }}
         {% endif %}
+      </span>
+      <div class="kl-vendor-id-text">
+        <div style="font-weight:800;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+          {{ profile.full_name }}
+        </div>
+        <div style="font-size:12px;opacity:.75">@{{ request.user.username }}</div>
+        <div><span class="kl-tag">Consumer</span></div>
       </div>
     </div>
   </div>
@@ -32,6 +34,9 @@
     <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
       <a href="{% url 'product_create' %}" class="kl-btn kl-btn--red kl-btn--block kl-btn--sm">+ Add Product</a>
       <a href="#my-listings" class="kl-btn kl-btn--block kl-btn--sm">My Listings ({{ total_products_count|default:products|length }})</a>
+      <button type="button" data-kl-location="pin" class="kl-btn kl-btn--block kl-btn--sm">
+        Pin My Store Area
+      </button>
     </div>
   </div>
   {% endif %}
@@ -41,9 +46,10 @@
     <div class="kl-side-section">
       <h3>Search</h3>
       <label for="kl-search">Products or stores</label>
-      <input type="text" id="kl-search" name="q" class="kl-input"
+      <input type="search" id="kl-search" name="q" class="kl-input"
              value="{{ request.GET.q|default:'' }}"
              placeholder="Search local food, stores...">
+      <input type="hidden" name="liked" value="{{ request.GET.liked|default:'' }}">
     </div>
 
     <div class="kl-side-section">
@@ -64,19 +70,35 @@
           {% endif %}
         {% endfor %}
       </select>
-    </div>
-
-    <div class="kl-side-section">
-      <h3>Live Location</h3>
-      <button type="button" id="kl-live-loc-btn" class="kl-btn kl-btn--yellow kl-btn--block kl-btn--sm" style="margin-top:8px">
-        Use my live location
+      <button type="button"
+              id="kl-live-loc-btn"
+              data-kl-location="live"
+              class="kl-btn kl-btn--yellow kl-btn--block kl-btn--sm"
+              style="margin-top:8px">
+        Use My Live Location
       </button>
-      <label for="kl-within">Within</label>
-      <select id="kl-within" name="within" class="kl-input" onchange="this.form.submit()">
-        <option value="2"{% if request.GET.within == '2' or not request.GET.within %} selected{% endif %}>2 km</option>
-        <option value="1"{% if request.GET.within == '1' %} selected{% endif %}>1 km</option>
-        <option value="5"{% if request.GET.within == '5' %} selected{% endif %}>5 km</option>
-      </select>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
+        <label for="kl-within" style="margin:0">Within</label>
+        <span id="kl-within-value" class="kl-tag kl-tag--yellow" style="font-size:12px">
+          {{ request.GET.within|default:'2' }} km
+        </span>
+      </div>
+      <input type="range"
+             id="kl-within"
+             name="within"
+             class="kl-range"
+             min="1"
+             max="10"
+             step="1"
+             value="{{ request.GET.within|default:'2' }}"
+             aria-label="Distance radius in kilometres (1 to 10 km)">
+      <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700;opacity:.7">
+        <span>1 km</span>
+        <span>5 km</span>
+        <span>10 km</span>
+      </div>
+
       <p id="kl-live-loc-status" style="font-size:12px;margin:8px 0 0;opacity:.75;line-height:1.4">
         Approximate, device location used once. Not tracked.
       </p>

@@ -1,9 +1,18 @@
 {% extends 'base_app.html' %}
+{% load static %}
 {% block title %}Consumer Directory | KaLocal{% endblock %}
 {% block app_grid_class %}{% endblock %}
 
 {% block sidebar %}
   {% include 'includes/_sidebar_filters.html' %}
+{% endblock %}
+
+{% block extra_css %}
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        rel="stylesheet"
+        integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
+        crossorigin="anonymous">
+  <link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">
 {% endblock %}
 
 {% block content %}
@@ -12,184 +21,75 @@
     <span class="kl-tag" style="margin-bottom:8px">Consumer Directory</span>
     <h1>Today&rsquo;s Picks</h1>
     <p style="margin:4px 0 0">
-      Products available near
-      <strong>
-        {% if selected_location %}{{ selected_location.barangay_name }}, {{ selected_location.city }}{% else %}All Cebu City Barangays{% endif %}
-      </strong>
+      {% if liked_only %}
+        Showing <strong>products you&rsquo;ve liked</strong>
+      {% elif is_all_barangays %}
+        Products available <strong>across all barangays</strong>
+      {% else %}
+        Products available near <strong>{{ selected_location.barangay_name }}, {{ selected_location.city }}</strong>
+      {% endif %}
     </p>
   </div>
   <div class="kl-row">
-    <span class="kl-tag kl-tag--yellow" style="padding:8px 14px;font-size:13px">Within {{ request.GET.within|default:'2' }} km</span>
-    <a href="?location=all" class="kl-btn kl-btn--sm">All Barangays</a>
-    <button type="button" id="kl-saved-btn" class="kl-btn kl-btn--sm" aria-pressed="false">Saved Vendors (0)</button>
+    <span id="kl-header-radius-badge" class="kl-tag kl-tag--yellow" style="padding:8px 14px;font-size:13px">
+      Within {{ request.GET.within|default:'2' }} km
+    </span>
+    <a href="{% url 'dashboard' %}{% if all_brgy_toggle_qs %}?{{ all_brgy_toggle_qs }}{% endif %}"
+       class="kl-btn {% if is_all_barangays %}kl-btn--blue {% endif %}kl-btn--sm">
+      All Barangays
+    </a>
+    <button type="button" class="kl-btn kl-btn--sm" data-kl-location="choose">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+        <circle cx="12" cy="10" r="3"/>
+      </svg>
+      <span>View Location</span>
+    </button>
+    <a href="{% url 'dashboard' %}{% if liked_toggle_qs %}?{{ liked_toggle_qs }}{% endif %}"
+       id="kl-liked-filter-btn"
+       class="kl-btn kl-btn--sm kl-liked-pill{% if liked_only %} is-active{% endif %}"
+       title="Show liked products"
+       aria-label="Show liked products"
+       aria-pressed="{% if liked_only %}true{% else %}false{% endif %}">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+      </svg>
+      <span id="kl-liked-count">{{ liked_count }}</span>
+    </a>
   </div>
 </section>
 
-<section class="kl-products" aria-label="Available products">
+<section class="kl-products"
+         aria-label="Available products"
+         data-liked-only="{% if liked_only %}1{% else %}0{% endif %}">
   {% for product in products %}
     {% include 'includes/_product_card.html' with product=product is_sample=False %}
   {% empty %}
-    <div class="kl-card" style="grid-column:1 / -1;text-align:center">
-      <h2 style="font-size:28px;margin-bottom:8px">No matching products found</h2>
-      <p style="margin:0 0 18px;font-weight:700">Try selecting another barangay or clearing your search filters.</p>
-      <div class="kl-row" style="justify-content:center">
-        <a href="{% url 'dashboard' %}" class="kl-btn kl-btn--sm">Clear Filters</a>
-        <a href="?location=all" class="kl-btn kl-btn--yellow kl-btn--sm">Browse All Barangays</a>
-      </div>
+    <div class="kl-card" style="grid-column:1 / -1;text-align:center;padding:36px 24px">
+      {% if liked_only and liked_count == 0 %}
+        <p style="margin:0;font-weight:700;opacity:.8">
+          You haven&rsquo;t liked any products yet. Tap the heart on a product to save it here.
+        </p>
+      {% else %}
+        <h2 style="font-size:28px;margin-bottom:8px">No products match your filters.</h2>
+        <p style="margin:0 0 18px;font-weight:700;opacity:.8">Try selecting another barangay or clearing your filters.</p>
+        <div class="kl-row" style="justify-content:center">
+          <a href="{% url 'dashboard' %}" class="kl-btn kl-btn--sm">Clear Filters</a>
+          <a href="?location=all" class="kl-btn kl-btn--yellow kl-btn--sm">Browse All Barangays</a>
+        </div>
+      {% endif %}
     </div>
   {% endfor %}
 </section>
 
-<div id="kl-saved-empty" class="kl-card" style="display:none;text-align:center;margin-top:20px">
-  <h2 style="font-size:28px;margin-bottom:8px">No saved items in this view</h2>
-  <p style="margin:0 0 16px;font-weight:700">Click the heart icon on any product card to save it here.</p>
-  <button type="button" id="kl-show-all-btn" class="kl-btn kl-btn--sm">Show All Products</button>
-</div>
+{% include 'includes/_location_modal.html' %}
 {% endblock %}
 
 {% block extra_js %}
-<script>
-(function(){
-  const BRGY_COORDS = {
-    'apas': [10.3396, 123.9056],
-    'banilad': [10.3439, 123.9136],
-    'basak san nicolas': [10.2916, 123.8732],
-    'busay': [10.3694, 123.8691],
-    'capitol site': [10.3142, 123.8906],
-    'guadalupe': [10.3247, 123.8825],
-    'it park / lahug': [10.3304, 123.9068],
-    'kasambagan': [10.3243, 123.9122],
-    'labangon': [10.3033, 123.8829],
-    'lahug': [10.3321, 123.8975],
-    'mabolo': [10.3212, 123.9143],
-    'pardo': [10.2788, 123.8548],
-    'punta princesa': [10.2952, 123.8726],
-    'sambag i': [10.3054, 123.8942],
-    'sambag ii': [10.3095, 123.8919],
-    'talamban': [10.3712, 123.9163],
-    'tisa': [10.2994, 123.8697]
-  };
-
-  const btn = document.getElementById('kl-live-loc-btn');
-  const status = document.getElementById('kl-live-loc-status');
-  const selectEl = document.getElementById('kl-barangay');
-  const filterForm = document.getElementById('kl-filter-form');
-
-  if (btn && status && selectEl && filterForm) {
-    btn.addEventListener('click', function(){
-      if (!navigator.geolocation) {
-        status.textContent = 'Geolocation is not supported by your browser.';
-        return;
-      }
-      status.textContent = 'Checking your approximate location once...';
-      navigator.geolocation.getCurrentPosition(
-        function(pos) {
-          const lat = pos.coords.latitude;
-          const lon = pos.coords.longitude;
-          let bestOpt = null;
-          let bestDist = Infinity;
-          Array.from(selectEl.options).forEach(function(opt) {
-            if (!opt.value || opt.value === 'all') return;
-            const name = opt.textContent.split(',')[0].trim().toLowerCase();
-            const coords = BRGY_COORDS[name];
-            if (!coords) return;
-            const d = Math.hypot(lat - coords[0], lon - coords[1]);
-            if (d < bestDist) {
-              bestDist = d;
-              bestOpt = opt;
-            }
-          });
-          if (bestOpt) {
-            selectEl.value = bestOpt.value;
-            status.textContent = 'Nearest barangay selected: ' + bestOpt.textContent.trim();
-            filterForm.submit();
-          } else {
-            status.textContent = 'Location detected once. Showing your registered Cebu City barangay.';
-          }
-        },
-        function() {
-          status.textContent = 'Location permission denied. Select your barangay manually above.';
-        },
-        { enableHighAccuracy: false, timeout: 5000 }
-      );
-    });
-  }
-
-  const storageKey = 'kalocal_saved_{{ request.user.username|escapejs }}';
-  const savedBtn = document.getElementById('kl-saved-btn');
-  const savedEmpty = document.getElementById('kl-saved-empty');
-  const showAllBtn = document.getElementById('kl-show-all-btn');
-  const favInputs = Array.from(document.querySelectorAll('.kl-fav-input'));
-  let showingSavedOnly = false;
-
-  function loadSaved() {
-    try {
-      const raw = localStorage.getItem(storageKey);
-      return raw ? JSON.parse(raw) : [];
-    } catch (e) {
-      return [];
-    }
-  }
-
-  function saveIds(ids) {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(ids));
-    } catch (e) {}
-  }
-
-  function syncSavedUI() {
-    const savedIds = loadSaved();
-    let visibleCount = 0;
-    favInputs.forEach(function(cb) {
-      const pid = cb.dataset.productId;
-      const isSaved = savedIds.indexOf(pid) !== -1;
-      cb.checked = isSaved;
-      const card = cb.closest('.kl-product');
-      if (card) {
-        const show = !showingSavedOnly || isSaved;
-        card.style.display = show ? '' : 'none';
-        if (show) visibleCount++;
-      }
-    });
-    if (savedBtn) {
-      savedBtn.textContent = showingSavedOnly
-        ? 'Showing Saved (' + savedIds.length + ')'
-        : 'Saved Vendors (' + savedIds.length + ')';
-      savedBtn.setAttribute('aria-pressed', showingSavedOnly ? 'true' : 'false');
-      savedBtn.classList.toggle('kl-btn--yellow', showingSavedOnly);
-    }
-    if (savedEmpty) {
-      savedEmpty.style.display = (showingSavedOnly && visibleCount === 0) ? '' : 'none';
-    }
-  }
-
-  favInputs.forEach(function(cb) {
-    cb.addEventListener('change', function() {
-      const pid = cb.dataset.productId;
-      let savedIds = loadSaved();
-      if (cb.checked) {
-        if (savedIds.indexOf(pid) === -1) savedIds.push(pid);
-      } else {
-        savedIds = savedIds.filter(function(id) { return id !== pid; });
-      }
-      saveIds(savedIds);
-      syncSavedUI();
-    });
-  });
-
-  if (savedBtn) {
-    savedBtn.addEventListener('click', function() {
-      showingSavedOnly = !showingSavedOnly;
-      syncSavedUI();
-    });
-  }
-  if (showAllBtn) {
-    showAllBtn.addEventListener('click', function() {
-      showingSavedOnly = false;
-      syncSavedUI();
-    });
-  }
-  syncSavedUI();
-})();
-</script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+          integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
+          crossorigin="anonymous"></script>
+  <script src="{% static 'vendor/leaflet/leaflet.js' %}"></script>
+  <script src="{% static 'js/location_modal.js' %}"></script>
+  <script src="{% static 'js/consumer_likes.js' %}"></script>
 {% endblock %}
