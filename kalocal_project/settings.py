@@ -75,22 +75,37 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'kalocal_project.wsgi.application'
 
+USE_SQLITE = os.getenv('USE_SQLITE', 'False').lower() == 'true'
 DB_HOST = os.getenv('DB_HOST', 'localhost')
 
-# Supabase PostgreSQL Database Configuration
-DATABASES = {
-    'default': {
-        'ENGINE': os.getenv('DB_ENGINE', 'django.db.backends.postgresql'),
-        'NAME': os.getenv('DB_NAME', 'postgres'),
-        'USER': os.getenv('DB_USER', 'postgres'),
-        'PASSWORD': os.getenv('DB_PASSWORD', ''),
-        'HOST': DB_HOST,
-        'PORT': os.getenv('DB_PORT', '5432'),
+if USE_SQLITE:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
     }
-}
-
-if DB_HOST not in ('localhost', '127.0.0.1'):
-    DATABASES['default']['OPTIONS'] = {'sslmode': 'require'}
+else:
+    # Supabase PostgreSQL Database Configuration
+    DATABASES = {
+        'default': {
+            'ENGINE': os.getenv('DB_ENGINE', 'django.db.backends.postgresql'),
+            'NAME': os.getenv('DB_NAME', 'postgres'),
+            'USER': os.getenv('DB_USER', 'postgres'),
+            'PASSWORD': os.getenv('DB_PASSWORD', ''),
+            'HOST': DB_HOST,
+            'PORT': os.getenv('DB_PORT', '5432'),
+            'CONN_HEALTH_CHECKS': True,
+        }
+    }
+    if DB_HOST not in ('localhost', '127.0.0.1'):
+        DATABASES['default']['OPTIONS'] = {
+            'sslmode': 'require',
+            'keepalives': 1,
+            'keepalives_idle': 30,
+            'keepalives_interval': 10,
+            'keepalives_count': 5,
+        }
 
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},

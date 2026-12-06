@@ -170,6 +170,9 @@
 
     $.getJSON(url).done(function (store) {
       currentStore = store;
+      if (store.profile_url) {
+        $('#kl-sl-profile-btn').attr('href', store.profile_url);
+      }
       if (store.lat === null || store.lng === null) {
         $('#kl-sl-loading').prop('hidden', true);
         $('#kl-sl-empty').prop('hidden', false);

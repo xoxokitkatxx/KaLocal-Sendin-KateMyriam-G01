@@ -347,3 +347,21 @@ article.kl-post{scroll-snap-align:start;scroll-margin-top:88px}
   .kl-fp-footer .kl-btn{width:100%}
 }
 @media(prefers-reduced-motion:reduce){.kl-strength-seg{transition:none}}
+
+/* styled file upload button (Add/Edit Product, Profile, etc.) */
+.kl-input[type="file"]{padding:7px 10px;cursor:pointer;font-size:14px}
+.kl-input[type="file"]::file-selector-button{
+  background:var(--sun-tint);
+  color:var(--navy);
+  border:1.5px solid rgba(11,42,111,.2);
+  border-radius:999px;
+  padding:6px 14px;
+  margin-right:10px;
+  font:800 13px Nunito,sans-serif;
+  cursor:pointer;
+  transition:background .15s,border-color .15s;
+}
+.kl-input[type="file"]::file-selector-button:hover{
+  background:var(--yellow);
+  border-color:var(--navy);
+}
