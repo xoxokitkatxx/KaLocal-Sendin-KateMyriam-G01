@@ -12,7 +12,7 @@
   // 1. Poll /chat/unread-count/ every 20 seconds and update badge + notification alert
   const $topbar = $('.kl-topbar');
   const unreadUrl = $topbar.data('unreadUrl');
-  const $badge = $('#kl-chat-badge');
+  const $badge = $('.kl-chat-badge');
   const $alert = $('#kl-unread-alert');
   const $alertNum = $('#kl-unread-alert-num');
   const $alertPlural = $('#kl-unread-alert-plural');
@@ -41,7 +41,7 @@
               updateUnreadUI(data.count);
             }
             if (data && typeof data.boost_count !== 'undefined') {
-              const $boostBadge = $('#kl-boost-badge');
+              const $boostBadge = $('.kl-boost-badge');
               const bCount = Math.max(0, parseInt(data.boost_count, 10) || 0);
               $boostBadge.text(formatUnread(bCount));
               $boostBadge.attr('aria-label', bCount + ' new post boosts');

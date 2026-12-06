@@ -4,77 +4,107 @@
 {% block app_grid_class %}kl-app--feed{% endblock %}
 
 {% block extra_css %}
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-        rel="stylesheet"
-        integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
-        crossorigin="anonymous">
   <link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">
 {% endblock %}
 
 {% block sidebar %}
-<aside class="kl-side kl-side--tight" aria-label="Community feed filters">
-  <div class="kl-side-section">
-    <h1 style="font-size:32px">Community Feed</h1>
+<!-- Mobile title + Filters trigger (< 900px) -->
+<div class="kl-mobile-bar">
+  <h1 style="font-size:28px;margin:0">Community Feed</h1>
+  <button type="button"
+          class="kl-btn kl-btn--blue kl-btn--sm"
+          data-bs-toggle="offcanvas"
+          data-bs-target="#kl-sidebar-drawer"
+          aria-controls="kl-sidebar-drawer">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/>
+      <line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/>
+      <line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/>
+      <line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>
+    </svg>
+    <span>Filters</span>
+    {% if selected_location or category_param or max_price_param or date_param or active_show != 'all' %}
+      <span class="kl-filter-count" aria-label="Active filters">&bull;</span>
+    {% endif %}
+  </button>
+</div>
+
+<aside id="kl-sidebar-drawer"
+       class="offcanvas offcanvas-bottom kl-side kl-side--tight kl-drawer"
+       tabindex="-1"
+       aria-label="Community feed filters">
+  <div class="kl-drawer-head">
+    <div class="kl-sheet-handle" aria-hidden="true"></div>
+    <div style="width:100%;display:flex;align-items:center;justify-content:space-between">
+      <h2 style="font-size:24px;margin:0">Feed Filters</h2>
+      <button type="button" class="kl-btn kl-btn--icon" data-bs-dismiss="offcanvas" aria-label="Close filters">&times;</button>
+    </div>
   </div>
 
-  <div class="kl-side-section">
-    <h3>Show</h3>
-    {% with qs_suffix=filter_qs %}
-      <a href="{% url 'community:feed' %}?show=all{% if qs_suffix %}&{{ qs_suffix }}{% endif %}"
-         class="kl-cat{% if active_show == 'all' %} is-active{% endif %}">All Posts</a>
-      <a href="{% url 'community:feed' %}?show=my_posts{% if qs_suffix %}&{{ qs_suffix }}{% endif %}"
-         class="kl-cat kl-cat--between{% if active_show == 'my_posts' %} is-active{% endif %}">
-        <span>My Posts</span>
-        {% if unseen_boost_count > 0 %}
-          <span class="kl-side-badge" aria-label="{{ unseen_boost_count }} new boosts">{{ unseen_boost_badge_text }}</span>
-        {% endif %}
-      </a> 
-      <a href="{% url 'community:feed' %}?show=mine{% if qs_suffix %}&{{ qs_suffix }}{% endif %}"
-         class="kl-cat{% if active_show == 'mine' %} is-active{% endif %}">My Barangay</a>
-      <a href="{% url 'community:feed' %}?show=ven{% if qs_suffix %}&{{ qs_suffix }}{% endif %}"
-         class="kl-cat{% if active_show == 'ven' %} is-active{% endif %}">Vendors</a>
-      <a href="{% url 'community:feed' %}?show=con{% if qs_suffix %}&{{ qs_suffix }}{% endif %}"
-         class="kl-cat{% if active_show == 'con' %} is-active{% endif %}">Consumers</a>
-    {% endwith %}
-  </div>
+  <div class="kl-drawer-body">
+    <div class="kl-side-section kl-desktop-only">
+      <h1 style="font-size:32px">Community Feed</h1>
+    </div>
 
-  <div class="kl-side-section">
-    <h3>Filters</h3>
-    <form id="kl-feed-filters" method="get" action="{% url 'community:feed' %}">
-      <input type="hidden" name="show" value="{{ active_show }}">
+    <div class="kl-side-section">
+      <h3>Show</h3>
+      {% with qs_suffix=filter_qs %}
+        <a href="{% url 'community:feed' %}?show=all{% if qs_suffix %}&{{ qs_suffix }}{% endif %}"
+           class="kl-cat{% if active_show == 'all' %} is-active{% endif %}">All Posts</a>
+        <a href="{% url 'community:feed' %}?show=my_posts{% if qs_suffix %}&{{ qs_suffix }}{% endif %}"
+           class="kl-cat kl-cat--between{% if active_show == 'my_posts' %} is-active{% endif %}">
+          <span>My Posts</span>
+          {% if unseen_boost_count > 0 %}
+            <span class="kl-side-badge" aria-label="{{ unseen_boost_count }} new boosts">{{ unseen_boost_badge_text }}</span>
+          {% endif %}
+        </a>
+        <a href="{% url 'community:feed' %}?show=mine{% if qs_suffix %}&{{ qs_suffix }}{% endif %}"
+           class="kl-cat{% if active_show == 'mine' %} is-active{% endif %}">My Barangay</a>
+        <a href="{% url 'community:feed' %}?show=ven{% if qs_suffix %}&{{ qs_suffix }}{% endif %}"
+           class="kl-cat{% if active_show == 'ven' %} is-active{% endif %}">Vendors</a>
+        <a href="{% url 'community:feed' %}?show=con{% if qs_suffix %}&{{ qs_suffix }}{% endif %}"
+           class="kl-cat{% if active_show == 'con' %} is-active{% endif %}">Consumers</a>
+      {% endwith %}
+    </div>
 
-      <label for="feed-barangay">Barangay</label>
-      <select id="feed-barangay" name="location" class="kl-input">
-        <option value="all"{% if not selected_location %} selected{% endif %}>All Cebu City barangays</option>
-        {% for brgy in barangays %}
-          <option value="{{ brgy.pk }}"{% if selected_location and selected_location.pk == brgy.pk %} selected{% endif %}>
-            {{ brgy.barangay_name }}
-          </option>
-        {% endfor %}
-      </select>
+    <div class="kl-side-section">
+      <h3>Filters</h3>
+      <form id="kl-feed-filters" method="get" action="{% url 'community:feed' %}">
+        <input type="hidden" name="show" value="{{ active_show }}">
 
-      <label for="feed-category">Category</label>
-      <select id="feed-category" name="category" class="kl-input">
-        <option value="">All categories</option>
-        {% for code, label in categories %}
-          <option value="{{ code }}"{% if category_param == code %} selected{% endif %}>{{ label }}</option>
-        {% endfor %}
-      </select>
+        <label for="feed-barangay">Barangay</label>
+        <select id="feed-barangay" name="location" class="kl-input">
+          <option value="all"{% if not selected_location %} selected{% endif %}>All Cebu City barangays</option>
+          {% for brgy in barangays %}
+            <option value="{{ brgy.pk }}"{% if selected_location and selected_location.pk == brgy.pk %} selected{% endif %}>
+              {{ brgy.barangay_name }}
+            </option>
+          {% endfor %}
+        </select>
 
-      <label for="feed-max-price">Max price (&#8369;)</label>
-      <input type="number" id="feed-max-price" name="max_price" class="kl-input"
-             min="1" step="0.01" placeholder="Any price" value="{{ max_price_param }}">
+        <label for="feed-category">Category</label>
+        <select id="feed-category" name="category" class="kl-input">
+          <option value="">All categories</option>
+          {% for code, label in categories %}
+            <option value="{{ code }}"{% if category_param == code %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
 
-      <label for="feed-date">Date made</label>
-      <select id="feed-date" name="date" class="kl-input">
-        <option value=""{% if not date_param %} selected{% endif %}>Any time</option>
-        <option value="today"{% if date_param == 'today' %} selected{% endif %}>Today</option>
-        <option value="week"{% if date_param == 'week' %} selected{% endif %}>Past week</option>
-        <option value="month"{% if date_param == 'month' %} selected{% endif %}>Past month</option>
-      </select>
+        <label for="feed-max-price">Max price (&#8369;)</label>
+        <input type="number" id="feed-max-price" name="max_price" class="kl-input"
+               min="1" step="0.01" placeholder="Any price" value="{{ max_price_param }}">
 
-      <button type="submit" class="kl-btn kl-btn--blue kl-btn--block kl-btn--sm" style="margin-top:12px">Apply</button>
-    </form>
+        <label for="feed-date">Date made</label>
+        <select id="feed-date" name="date" class="kl-input">
+          <option value=""{% if not date_param %} selected{% endif %}>Any time</option>
+          <option value="today"{% if date_param == 'today' %} selected{% endif %}>Today</option>
+          <option value="week"{% if date_param == 'week' %} selected{% endif %}>Past week</option>
+          <option value="month"{% if date_param == 'month' %} selected{% endif %}>Past month</option>
+        </select>
+
+        <button type="submit" class="kl-btn kl-btn--blue kl-btn--block kl-btn--sm" style="margin-top:12px">Apply</button>
+      </form>
+    </div>
   </div>
 </aside>
 {% endblock %}
@@ -85,7 +115,7 @@
   <span class="kl-avatar"
         style="background:{% if profile.role == 'VENDOR' %}var(--red){% else %}var(--blue){% endif %}"
         aria-hidden="true">
-    {{ profile.full_name|initial }}
+    {% if profile.profile_photo %}<img src="{{ profile.profile_photo.url }}" alt="">{% else %}{{ profile.full_name|initial }}{% endif %}
   </span>
   <button type="button" id="kl-open-composer" class="kl-composer-pill">
     What do you need Ka Local?
@@ -94,7 +124,6 @@
           id="kl-open-composer-photo"
           class="kl-icon-btn"
           style="color:#1b8a4b"
-          title="Add photo post"
           aria-label="Add photo post">
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <rect x="3" y="3" width="18" height="18" rx="3"/>
@@ -106,7 +135,7 @@
 
 <input type="hidden" id="kl-feed-csrf" value="{{ csrf_token }}">
 
-<p style="font-size:13px;font-weight:700;opacity:.75;margin:14px 4px -6px">
+<p class="kl-muted" style="font-size:13px;font-weight:700;margin:14px 4px -6px">
   Sorted by most boosts first, then newest
 </p>
 
@@ -136,9 +165,6 @@
 {% endblock %}
 
 {% block extra_js %}
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
-          integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
-          crossorigin="anonymous"></script>
   <script src="{% static 'vendor/leaflet/leaflet.js' %}"></script>
   <script src="{% static 'js/community_feed.js' %}"></script>
 {% endblock %}

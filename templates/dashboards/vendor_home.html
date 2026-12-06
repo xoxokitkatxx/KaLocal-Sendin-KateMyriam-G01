@@ -24,7 +24,7 @@
       | <strong>Contact:</strong> {{ profile.contact_number|default:"Not set" }}
     </p>
   </div>
-  <div class="kl-row">
+  <div class="kl-pill-scroll">
     <a href="{% url 'profile' %}" class="kl-btn kl-btn--sm">Edit Vendor Profile</a>
   </div>
 </section>
@@ -54,7 +54,7 @@
 <section class="kl-card" id="my-listings">
   <div class="kl-pagehead" style="margin-bottom:14px">
     <h2 style="font-size:32px">My Product Listings</h2>
-    <div class="kl-row">
+    <div class="kl-pill-scroll">
       <a href="{% url 'vendor_dashboard' %}{% if request.GET.q %}?q={{ request.GET.q|urlencode }}{% endif %}"
          class="kl-btn {% if not is_active_only_filter %}kl-btn--blue {% endif %}kl-btn--sm">
         All ({{ total_products_count }})

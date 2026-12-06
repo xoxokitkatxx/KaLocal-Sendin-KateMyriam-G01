@@ -140,8 +140,16 @@
       {% else %}
         <input type="hidden" name="is_active_member" value="on">
       {% endif %}
+      <div style="margin-top:18px">
+        <span style="display:block;font-weight:800;font-size:14px;margin-bottom:8px">Appearance</span>
+        <div class="kl-segmented" role="group" aria-label="Theme preference">
+          <button type="button" class="kl-seg-btn" data-kl-theme-choice="light" aria-pressed="false">Light</button>
+          <button type="button" class="kl-seg-btn" data-kl-theme-choice="dark" aria-pressed="false">Dark</button>
+          <button type="button" class="kl-seg-btn" data-kl-theme-choice="system" aria-pressed="true">System</button>
+        </div>
+      </div>
 
-      <div style="display:flex;justify-content:flex-end;margin-top:22px">
+      <div class="kl-sticky-actions">
         <button type="submit" class="kl-btn kl-btn--blue">Save Changes</button>
       </div>
     </form>

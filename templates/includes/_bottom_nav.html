@@ -1,0 +1,25 @@
+{% if nav_items %}
+<nav class="kl-bottom-nav" aria-label="Mobile navigation">
+  {% for item in nav_items %}
+    <a href="{{ item.url }}"
+       class="kl-bnav-item{% if active_nav == item.key %} is-active{% endif %}"
+       aria-label="{{ item.label }}"
+       {% if active_nav == item.key %}aria-current="page"{% endif %}>
+      <span class="kl-bnav-pill">
+        {% if item.icon == 'home' %}
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        {% elif item.icon == 'community' %}
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3 2.7-5 6-5s6 2 6 5"/><circle cx="16.5" cy="9" r="2.5"/><path d="M16.5 14c2.5 0 4.5 1.5 4.5 4"/></svg>
+          <span class="kl-badge kl-boost-badge" aria-label="{{ unseen_boost_count }} new post boosts"{% if unseen_boost_count == 0 %} hidden{% endif %}>{{ unseen_boost_badge_text }}</span>
+        {% elif item.icon == 'chat' %}
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.6 8.6 0 0 1-3.8-.9L3 21l1.9-5.2A8.5 8.5 0 1 1 21 11.5z"/></svg>
+          <span class="kl-badge kl-chat-badge" aria-label="{{ unread_count }} unread messages"{% if unread_count == 0 %} hidden{% endif %}>{{ unread_badge_text }}</span>
+        {% elif item.icon == 'vendors' %}
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="10" width="5" height="10" rx="1"/><rect x="9.5" y="4" width="5" height="16" rx="1"/><rect x="16" y="13" width="5" height="7" rx="1"/></svg>
+        {% endif %}
+        <span class="kl-bnav-lbl">{{ item.label }}</span>
+      </span>
+    </a>
+  {% endfor %}
+</nav>
+{% endif %}
