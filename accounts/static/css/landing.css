@@ -418,13 +418,21 @@ body{
 .kl-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 18px;border-radius:999px;font:800 14px Nunito,sans-serif;background:var(--g);color:var(--ink);border:1.5px solid var(--edge);cursor:pointer;text-decoration:none}
 .kl-btn--red{background:linear-gradient(135deg,#dc2f3b,#b61b26);color:#fff;border-color:rgba(255,255,255,.32)}
 
-/* Breakpoints: 560px (tablets) & 980px (desktop) */
+/* Breakpoints: 560px (tablets), 720px (header login), & 980px (desktop) */
+@media (max-width: 559.98px){
+  .lp-header-in{gap:8px}
+  .lp-logo img{height:36px}
+  .lp-actions{gap:6px}
+  .lp-actions .lp-btn{padding:8px 14px;font-size:14px}
+}
 @media (min-width: 560px){
   .lp-wrap{padding:0 24px}
-  .lp-login-nav-btn{display:inline-flex}
   .lp-login-card{padding:32px}
   .lp-cat-grid{grid-template-columns:repeat(2,1fr)}
   .lp-footer-grid{grid-template-columns:repeat(2,1fr)}
+}
+@media (min-width: 720px){
+  .lp-login-nav-btn{display:inline-flex}
 }
 @media (min-width: 980px){
   .lp-nav{display:flex}

@@ -119,22 +119,7 @@
       <div id="kl-chat-scroll" class="kl-chat-scroll">
         {% for msg in thread %}
           <div style="display:flex;flex-direction:column;align-items:{% if msg.sender_id == profile.pk %}flex-end{% else %}flex-start{% endif %}">
-            <div class="kl-bubble {% if msg.sender.role == 'VENDOR' %}kl-bubble--vendor{% else %}kl-bubble--consumer{% endif %}{% if msg.sender_id == profile.pk %} kl-bubble--me{% endif %}">
-              {% if msg.product %}
-                <div class="kl-bubble-product">
-                  {% if msg.product.image %}
-                    <img src="{{ msg.product.image.url }}" alt="{{ msg.product.name }}">
-                  {% else %}
-                    <span class="kl-bubble-product-ph">No Img</span>
-                  {% endif %}
-                  <div style="min-width:0">
-                    <div style="font-weight:800;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ msg.product.name }}</div>
-                    <div style="font-weight:800;font-size:13px;opacity:.9">&#8369;{{ msg.product.price|floatformat:2 }}</div>
-                  </div>
-                </div>
-              {% endif %}
-              <span>{{ msg.body }}</span>
-            </div>
+            <div class="kl-bubble {% if msg.sender.role == 'VENDOR' %}kl-bubble--vendor{% else %}kl-bubble--consumer{% endif %}{% if msg.sender_id == profile.pk %} kl-bubble--me{% endif %}">{% if msg.product %}<div class="kl-bubble-product">{% if msg.product.image %}<img src="{{ msg.product.image.url }}" alt="{{ msg.product.name }}" loading="lazy">{% else %}<span class="kl-bubble-product-ph">No Img</span>{% endif %}<div class="kl-bubble-product-info"><div class="kl-bubble-product-name">{{ msg.product.name }}</div><div class="kl-bubble-product-price">&#8369;{{ msg.product.price|floatformat:2 }}</div>{% if profile.role == 'VENDOR' and msg.product.vendor_id == profile.pk %}<a href="{% url 'product_update' msg.product.pk %}" class="kl-bubble-product-link">View Product &rarr;</a>{% endif %}</div></div>{% endif %}<span class="kl-bubble-text">{{ msg.body }}</span></div>
             <span class="kl-muted" style="font-size:11px;margin-top:3px;padding:0 6px;font-weight:700">
               {{ msg.sent_at|date:"M d, g:i A" }}
             </span>
@@ -147,7 +132,8 @@
         {% endfor %}
       </div>
 
-      <form method="post"
+      <form id="kl-chat-form"
+            method="post"
             action="{% url 'chat:thread' active_partner.pk %}"
             style="padding:14px 20px;border-top:1px solid var(--line);flex:none"
             novalidate>
@@ -194,6 +180,7 @@
             {{ form.body.errors.0 }}
           </div>
         {% endif %}
+        <div id="kl-chat-send-error" style="color:var(--danger-text,#B01C26);font-size:13px;font-weight:800;margin-top:6px" hidden></div>
       </form>
     {% else %}
       <div style="margin:auto;text-align:center;padding:36px">
