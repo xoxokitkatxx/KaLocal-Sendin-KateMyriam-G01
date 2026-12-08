@@ -837,3 +837,387 @@ body.kl-chat-page{height:100vh;height:100dvh;display:flex;flex-direction:column;
   }
   .kl-btn:hover,.kl-product:hover,.kl-vcard:hover{transform:none !important}
 }
+
+/* ==========================================================================
+   ===== Glass design layer =====
+   Styling-only overrides on the existing .kl-* classes.
+   No markup, layout, grid, or JS changes. Delete this block to revert.
+   ========================================================================== */
+
+/* ---------- 1. Tokens ---------- */
+:root{
+  --g:rgba(255,255,255,.74);
+  --g2:rgba(255,255,255,.52);
+  --edge:rgba(11,42,111,.22);
+  --edge-strong:rgba(11,42,111,.50);           /* inputs & switches: >= 3:1 */
+  --hi:rgba(255,255,255,.9);
+  --gsh:0 2px 4px rgba(11,42,111,.08),0 20px 44px -14px rgba(11,42,111,.32);
+  --glow:rgba(30,63,154,.45);
+  --blue-text:#1E3F9A;
+  --btn-blue-1:#2f56c4;--btn-blue-2:#1a3689;
+  --btn-red-1:#e0343f;--btn-red-2:#b61b26;
+  --glass-blur:blur(18px) saturate(1.7);
+  --glow-gold:rgba(249,200,14,.55);
+  --glow-blue:rgba(42,79,184,.38);
+  --glow-red:rgba(200,32,43,.26);
+}
+[data-theme="dark"]{
+  --bg:#0f1220;--bg-2:#0f1220;--surface:#181c2e;--surface-2:#20253b;
+  --ink:#eef1ff;--ink-muted:#aab3d6;--line:#303652;
+  --blue:#4a6bd6;--blue-text:#9db4ff;--red:#e5545e;--focus:#9db4ff;
+  --g:rgba(24,28,46,.72);
+  --g2:rgba(40,46,74,.55);
+  --edge:rgba(255,255,255,.17);
+  --edge-strong:rgba(255,255,255,.38);
+  --hi:rgba(255,255,255,.12);
+  --gsh:0 2px 4px rgba(0,0,0,.45),0 24px 50px -16px rgba(0,0,0,.75);
+  --glow:rgba(157,180,255,.35);
+  --btn-blue-1:#5a7ce0;--btn-blue-2:#3a58bd;
+  --glow-gold:rgba(249,200,14,.15);
+  --glow-blue:rgba(42,79,184,.42);
+  --glow-red:rgba(200,32,43,.24);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1220;--bg-2:#0f1220;--surface:#181c2e;--surface-2:#20253b;
+    --ink:#eef1ff;--ink-muted:#aab3d6;--line:#303652;
+    --blue:#4a6bd6;--blue-text:#9db4ff;--red:#e5545e;--focus:#9db4ff;
+    --g:rgba(24,28,46,.72);
+    --g2:rgba(40,46,74,.55);
+    --edge:rgba(255,255,255,.17);
+    --edge-strong:rgba(255,255,255,.38);
+    --hi:rgba(255,255,255,.12);
+    --gsh:0 2px 4px rgba(0,0,0,.45),0 24px 50px -16px rgba(0,0,0,.75);
+    --glow:rgba(157,180,255,.35);
+    --btn-blue-1:#5a7ce0;--btn-blue-2:#3a58bd;
+    --glow-gold:rgba(249,200,14,.15);
+    --glow-blue:rgba(42,79,184,.42);
+    --glow-red:rgba(200,32,43,.24);
+  }
+}
+
+/* Small blue text uses the readable text-blue in both themes */
+h1,h2,h3,a.kl-link,.kl-vhint,.kl-stat-text,.kl-forgot-btn{color:var(--blue-text)}
+
+/* ---------- 2. Background glows (banig .kl-strip untouched) ---------- */
+body{
+  background:
+    radial-gradient(60vw 55vh at 100% 0%,var(--glow-gold),transparent 62%),
+    radial-gradient(55vw 65vh at 0% 45%,var(--glow-blue),transparent 62%),
+    radial-gradient(60vw 55vh at 100% 100%,var(--glow-red),transparent 62%),
+    var(--bg);
+  background-attachment:fixed;
+}
+
+/* ---------- 3. Glass surfaces ---------- */
+.kl-topbar,.kl-bar,
+.kl-card,.kl-vcard,.kl-side,.kl-mobile-bar,.kl-bottom-nav,
+.dropdown-menu,.kl-menu.dropdown-menu,.kl-toast{
+  background:var(--g);
+  -webkit-backdrop-filter:var(--glass-blur);
+  backdrop-filter:var(--glass-blur);
+  border:1.5px solid var(--edge);
+  box-shadow:inset 0 1px 0 var(--hi),var(--gsh);
+}
+/* Top bars: no flat divider, stronger shadow underneath */
+.kl-topbar,.kl-bar{
+  border:0;
+  box-shadow:inset 0 -1px 0 var(--hi),0 12px 32px -14px rgba(11,42,111,.45);
+}
+.kl-bottom-nav{border-width:1.5px 0 0}
+.kl-toast{color:var(--ink)}
+
+/* Restore stat-card coloured top borders (the border shorthand above resets them) */
+.kl-card.kl-stat{border-top:6px solid var(--red)}
+.kl-card.kl-stat--orange{border-top-color:var(--orange)}
+.kl-card.kl-stat--blue{border-top-color:var(--blue)}
+/* Register-page role cards: selected state = border + glow (not colour alone) */
+.kl-card:has(input[type=radio]:checked){
+  border-color:var(--blue-text);
+  box-shadow:inset 0 1px 0 var(--hi),0 0 0 3px var(--glow);
+  font-weight:800;
+}
+
+/* Nested tiles: lighter glass, no blur */
+.kl-tile,.kl-sl-card,.kl-lm-option,.kl-active-box,.kl-listing,.kl-slider-box,.kl-segmented{
+  background:var(--g2);
+  border:1.5px solid var(--edge);
+  box-shadow:inset 0 1px 0 var(--hi);
+}
+
+/* Modals + mobile offcanvas: 93% glass over a dark blurred backdrop */
+.modal-content,.kl-modal .modal-content,.offcanvas{
+  background:var(--surface);
+  background:color-mix(in srgb,var(--surface) 93%,transparent);
+  -webkit-backdrop-filter:blur(24px) saturate(1.5);
+  backdrop-filter:blur(24px) saturate(1.5);
+  border:1.5px solid var(--edge);
+  box-shadow:inset 0 1px 0 var(--hi),var(--gsh);
+  color:var(--ink);
+}
+.modal-backdrop.show,.offcanvas-backdrop.show{
+  opacity:1;
+  background:rgba(8,12,30,.55);
+  -webkit-backdrop-filter:blur(4px);
+  backdrop-filter:blur(4px);
+}
+@media (max-width:899.98px){
+  .kl-drawer.offcanvas-bottom{
+    background:var(--surface);
+    background:color-mix(in srgb,var(--surface) 93%,transparent);
+  }
+}
+.kl-chat-results{
+  background:var(--surface);
+  background:color-mix(in srgb,var(--surface) 93%,transparent);
+  border:1.5px solid var(--edge);
+  box-shadow:var(--gsh);
+}
+
+/* Page header cards: thin 7px banig stripe on top */
+.kl-card.kl-pagehead,
+section.kl-card:has(> .kl-pagehead):not(#my-listings){
+  position:relative;
+  overflow:hidden;
+  padding-top:30px;
+}
+.kl-card.kl-pagehead::before,
+section.kl-card:has(> .kl-pagehead):not(#my-listings)::before{
+  content:"";
+  position:absolute;
+  top:0;left:0;right:0;
+  height:7px;
+  background:repeating-linear-gradient(90deg,#1E3F9A 0 28px,#C8202B 28px 56px,#F9C80E 56px 84px,#F28C0F 84px 112px);
+}
+
+/* ---------- 4. Elements ---------- */
+
+/* Nav icon tabs (desktop) + bottom tab bar (mobile) */
+.kl-chip,.kl-bnav-pill{border:1.5px solid transparent}
+.kl-slot.is-active .kl-chip,
+.kl-bnav-item.is-active .kl-bnav-pill{
+  background:linear-gradient(135deg,#dc2f3b,#b61b26);
+  border-color:rgba(255,255,255,.35);
+  color:#fff;
+  text-shadow:0 1px 0 rgba(0,0,0,.2);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 10px 22px -6px rgba(200,32,43,.6);
+}
+.kl-badge{background:#c8202b;color:#fff;box-shadow:0 0 0 2px var(--surface)}
+.kl-slot.is-active .kl-badge,.kl-bnav-item.is-active .kl-badge{
+  background:#fff;color:#c8202b;box-shadow:0 0 0 2px #c8202b;
+}
+
+/* Buttons (default) */
+.kl-btn{
+  min-height:44px;
+  background:var(--g);
+  border:2px solid var(--edge);
+  box-shadow:inset 0 1px 0 var(--hi),0 4px 12px -6px rgba(11,42,111,.35);
+  transition:transform .16s ease,box-shadow .16s ease,background .16s ease,border-color .16s ease;
+}
+.kl-btn:active{transform:none}
+.kl-btn:disabled,.kl-btn[aria-disabled="true"]{
+  opacity:.45;box-shadow:none;transform:none;cursor:not-allowed;
+}
+
+/* Variants re-declared AFTER .kl-btn so they keep their colours */
+.kl-btn--red{
+  background:linear-gradient(135deg,var(--btn-red-1),var(--btn-red-2));
+  border:1.5px solid rgba(255,255,255,.3);
+  color:#fff;
+  text-shadow:0 1px 0 rgba(0,0,0,.22);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 10px 22px -8px rgba(200,32,43,.6);
+}
+.kl-btn--blue{
+  background:linear-gradient(135deg,var(--btn-blue-1),var(--btn-blue-2));
+  border:1.5px solid rgba(255,255,255,.3);
+  color:#fff;
+  text-shadow:0 1px 0 rgba(0,0,0,.22);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 10px 22px -8px var(--glow);
+}
+.kl-btn--yellow{
+  background:var(--yellow);
+  color:#0b2a6f;
+  border:1.5px solid rgba(255,255,255,.5);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 10px 22px -8px rgba(249,200,14,.75);
+}
+.kl-btn--sun{background:var(--tint);border-color:var(--edge)}
+.kl-btn--danger{border:2px solid var(--red);color:var(--danger-text,#B01C26)}
+.kl-liked-pill.is-active{
+  background:linear-gradient(135deg,var(--btn-red-1),var(--btn-red-2));
+  border-color:rgba(255,255,255,.35);
+  color:#fff;
+}
+
+/* Outline/secondary: "Message Vendor" / "Message" links to chat */
+a.kl-btn[href*="/chat/"]:not(.kl-btn--red):not(.kl-btn--blue):not(.kl-btn--yellow){
+  background:transparent;
+  border:2px solid var(--blue-text);
+  color:var(--blue-text);
+}
+
+/* Filter chips / category pills / segmented theme control */
+.kl-cat{
+  border:1.5px solid var(--edge);
+  background:var(--g2);
+  box-shadow:0 2px 6px -3px rgba(11,42,111,.3);
+  margin-bottom:4px;
+}
+.kl-cat.is-active,.kl-seg-btn[aria-pressed="true"]{
+  background:linear-gradient(135deg,var(--btn-blue-1),var(--btn-blue-2));
+  border:1.5px solid rgba(255,255,255,.35);
+  color:#fff;
+  font-weight:800;   /* selected = colour + weight */
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 8px 18px -8px var(--glow);
+}
+
+/* Inputs, selects, textareas, search, composer pill */
+.kl-input,.kl-composer-pill{
+  font-size:16px;
+  background:color-mix(in srgb,var(--surface) 72%,transparent);
+  border:1.5px solid var(--edge-strong);
+  box-shadow:inset 0 2px 4px rgba(11,42,111,.08);
+}
+.kl-input::placeholder{color:var(--ink-muted,#47557A);opacity:1}
+.kl-input:focus{
+  border-color:var(--blue-text);
+  box-shadow:inset 0 2px 4px rgba(11,42,111,.08),0 0 0 4px var(--glow);
+}
+
+/* Switches + range */
+.kl-switch-track{background:var(--edge-strong)}
+.kl-switch input:checked + .kl-switch-track{
+  background:linear-gradient(135deg,var(--btn-blue-1),var(--btn-blue-2));
+}
+.kl-switch-track::after{background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.kl-switch input:focus-visible + .kl-switch-track{outline:3px solid var(--focus);outline-offset:2px}
+.kl-range{accent-color:var(--blue-text)}
+
+/* Tags / badges */
+.kl-tag{
+  border:1.5px solid rgba(255,255,255,.35);
+  box-shadow:0 2px 6px -2px rgba(11,42,111,.4);
+}
+.kl-tag--orange{color:#0b2a6f;border-color:rgba(11,42,111,.18)}
+.kl-tag--yellow{color:#0b2a6f}
+
+/* Avatars: ring on the larger sizes */
+.kl-avatar--74,.kl-avatar--104,.kl-vpic--lg{
+  box-shadow:0 0 0 3px var(--surface),0 0 0 5px rgba(30,63,154,.28);
+}
+
+/* Product cards */
+.kl-product{overflow:hidden}
+.kl-product > img,.kl-product-img,.kl-ph{border-bottom:1.5px solid var(--edge)}
+.kl-ph,.kl-thumb,.kl-thumb-sm{
+  background:
+    radial-gradient(circle at 18% 12%,rgba(255,255,255,.75),transparent 55%),
+    repeating-linear-gradient(135deg,var(--stripe-1,#FFF1C2) 0 14px,var(--stripe-2,#FFE08A) 14px 28px);
+}
+[data-theme="dark"] .kl-ph,[data-theme="dark"] .kl-thumb,[data-theme="dark"] .kl-thumb-sm{
+  background:
+    radial-gradient(circle at 18% 12%,rgba(111,143,238,.28),transparent 55%),
+    repeating-linear-gradient(135deg,var(--stripe-1,#262a3d) 0 14px,var(--stripe-2,#2f354d) 14px 28px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]) .kl-ph,
+  :root:not([data-theme="light"]) .kl-thumb,
+  :root:not([data-theme="light"]) .kl-thumb-sm{
+    background:
+      radial-gradient(circle at 18% 12%,rgba(111,143,238,.28),transparent 55%),
+      repeating-linear-gradient(135deg,var(--stripe-1,#262a3d) 0 14px,var(--stripe-2,#2f354d) 14px 28px);
+  }
+}
+.kl-price{font-size:1.65rem;font-weight:700;letter-spacing:-.01em;color:var(--red)}
+.kl-fav-btn{
+  background:var(--g);
+  border:1.5px solid var(--edge);
+  box-shadow:inset 0 1px 0 var(--hi),0 6px 14px -4px rgba(11,42,111,.4);
+}
+.kl-fav-btn.is-liked{
+  background:linear-gradient(135deg,var(--btn-red-1),var(--btn-red-2));
+  border-color:rgba(255,255,255,.6);
+  color:#fff;
+}
+.kl-fav-btn.is-liked svg{fill:#fff;stroke:#fff;animation:kl-pop .28s ease-out}
+@keyframes kl-pop{0%{transform:scale(.7)}60%{transform:scale(1.2)}100%{transform:scale(1)}}
+
+/* Vendor card covers: gradients + inner highlight / bottom shade */
+.kl-vpic{
+  background:linear-gradient(135deg,#a8171f,#d9303c);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -22px 34px -14px rgba(0,0,0,.35);
+}
+.kl-vpic--c1{background:linear-gradient(135deg,#1e3f9a,#3a62d0)}
+.kl-vpic--c2{background:linear-gradient(135deg,#f28c0f,#f9c80e)}
+.kl-vpic--c3{background:linear-gradient(135deg,#f9c80e,#f28c0f)}
+.kl-vpic--c4{background:linear-gradient(135deg,#0b2a6f,#1e3f9a)}
+.kl-rank-chip{background:#fff;color:#0b2a6f;border:1.5px solid rgba(11,42,111,.18)}
+
+/* Chat */
+.kl-chat-list,
+.kl-chat-pane > div:first-child,
+.kl-chat-pane > form{background:var(--g2)}
+.kl-chat-item.is-active{
+  background:var(--g);
+  box-shadow:inset 4px 0 0 var(--red);
+  font-weight:800;
+}
+.kl-bubble{background:var(--g2);border:1.5px solid var(--edge);color:var(--ink)}
+.kl-bubble--me{
+  background:linear-gradient(135deg,var(--btn-blue-1),var(--btn-blue-2));
+  border:1.5px solid rgba(255,255,255,.25);
+  color:#fff;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 8px 18px -8px var(--glow);
+}
+.kl-chat-pane form .kl-input{
+  border-radius:999px;
+  background:color-mix(in srgb,var(--surface) 80%,transparent);
+}
+
+/* Hover (pointer devices only) */
+@media (hover: hover){
+  .kl-slot:hover .kl-chip,.kl-bnav-item:hover .kl-bnav-pill{background:var(--g2);border-color:var(--edge)}
+  .kl-slot.is-active:hover .kl-chip{background:linear-gradient(135deg,#dc2f3b,#b61b26)}
+  .kl-btn:hover{transform:translateY(-1px);background:var(--g2);border-color:var(--blue-text)}
+  .kl-btn--red:hover{background:linear-gradient(135deg,#c92a35,#9f1720);border-color:rgba(255,255,255,.3)}
+  .kl-btn--blue:hover{background:linear-gradient(135deg,var(--btn-blue-2),var(--btn-blue-2));border-color:rgba(255,255,255,.3)}
+  .kl-btn--yellow:hover{background:var(--yellow-hover,#FFD83A);border-color:rgba(255,255,255,.5)}
+  a.kl-btn[href*="/chat/"]:not(.kl-btn--red):not(.kl-btn--blue):not(.kl-btn--yellow):hover{
+    background:var(--blue-text);color:var(--surface);
+  }
+  .kl-cat:hover{border-color:var(--blue-text)}
+  .kl-cat.is-active:hover{background:linear-gradient(135deg,var(--btn-blue-2),var(--btn-blue-2))}
+}
+
+/* ---------- 5. Accessibility & fallbacks ---------- */
+:is(a,button,input,select,textarea,summary,[tabindex]):focus-visible{
+  outline:3px solid var(--focus);
+  outline-offset:2px;
+}
+
+/* No blur support: solid surfaces, keep outlines + shadows */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))){
+  :root,:root[data-theme="dark"],:root:not([data-theme="light"]){
+    --g:var(--surface);
+    --g2:var(--surface-2);
+  }
+}
+/* User asked for less transparency */
+@media (prefers-reduced-transparency: reduce){
+  :root,:root[data-theme="dark"],:root:not([data-theme="light"]){
+    --g:var(--surface);
+    --g2:var(--surface-2);
+  }
+  *,*::before,*::after{
+    -webkit-backdrop-filter:none !important;
+    backdrop-filter:none !important;
+  }
+  .modal-content,.offcanvas,.kl-drawer.offcanvas-bottom,.kl-chat-results{background:var(--surface)}
+}
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce){
+  .kl-btn,.kl-cat,.kl-chip,.kl-bnav-pill,.kl-fav-btn{transition:none}
+  .kl-btn:hover{transform:none}
+  .kl-fav-btn.is-liked svg{animation:none}
+}
+/* ===== End glass design layer ===== */
