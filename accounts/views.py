@@ -309,31 +309,6 @@ def login_view(request):
         'current_year': timezone.now().year,
     })
 
-def login_view(request):
-    if request.user.is_authenticated:
-        if request.user.is_superuser:
-            return redirect('admin:index')
-        return redirect('dashboard')
-
-    if request.method == 'POST':
-        form = AuthenticationForm(request, data=request.POST)
-        if form.is_valid():
-            user = form.get_user()
-            login(request, user)
-            messages.success(request, f"Welcome back, {user.username}!")
-            if user.is_superuser:
-                return redirect('admin:index')
-            return redirect('dashboard')
-        else:
-            messages.error(request, "Invalid username or password.")
-    else:
-        form = AuthenticationForm()
-
-    for field in form.fields.values():
-        field.widget.attrs['class'] = 'kl-input'
-
-    return render(request, 'accounts/login.html', {'form': form})
-
 def _invalidate_user_sessions(user):
     """Sign out all active sessions belonging to `user` after a password reset."""
     user_id_str = str(user.pk)
@@ -1046,6 +1021,58 @@ def community_post_delete_view(request, pk):
 @login_required
 def chat_inbox_view(request, partner_id=None):
     profile = _get_or_create_user_profile(request.user)
+    is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+
+    # FAST PATH FOR POST (saves message immediately without running inbox list queries!)
+    if request.method == 'POST':
+        if partner_id is None:
+            if is_ajax:
+                return JsonResponse({'ok': False, 'error': 'Please select a recipient.'}, status=400)
+            messages.error(request, "Please select a recipient before sending a message.")
+            return redirect('chat:inbox')
+        if partner_id == profile.pk:
+            if is_ajax:
+                return JsonResponse({'ok': False, 'error': 'You cannot message yourself (BR-07).'}, status=400)
+            messages.error(request, "You cannot send a direct message to yourself (BR-07).")
+            return redirect('chat:inbox')
+
+        active_partner = get_object_or_404(UserProfile.objects.select_related('location'), pk=partner_id)
+        attached_product = None
+        raw_pid = request.POST.get('product_id', '').strip()
+        if raw_pid.isdecimal():
+            attached_product = Product.objects.filter(
+                pk=int(raw_pid),
+                vendor__in=[active_partner, profile],
+            ).first()
+
+        form = MessageForm(request.POST)
+        if form.is_valid():
+            with transaction.atomic():
+                new_msg = form.save(commit=False)
+                new_msg.sender = profile
+                new_msg.receiver = active_partner
+                new_msg.product = attached_product
+                new_msg.save()
+            if is_ajax:
+                return JsonResponse({
+                    'ok': True,
+                    'body': new_msg.body,
+                    'sender_role': profile.role,
+                    'sent_at': timezone.localtime(new_msg.sent_at).strftime('%b %d, %I:%M %p').lstrip('0'),
+                    'product': {
+                        'name': attached_product.name,
+                        'price': f'{attached_product.price:.2f}',
+                        'image_url': attached_product.image.url if attached_product.image else '',
+                    } if attached_product else None,
+                })
+            return redirect('chat:thread', partner_id=active_partner.pk)
+
+        if is_ajax:
+            err = form.errors.get('body', ['Message cannot be empty.'])[0]
+            return JsonResponse({'ok': False, 'error': err}, status=400)
+        messages.error(request, "Please fix the error below before sending.")
+    else:
+        form = MessageForm()
 
     # 1. Build the user's conversation sidebar (most recent message per partner, 1 query)
     all_user_messages = (
@@ -1078,7 +1105,7 @@ def chat_inbox_view(request, partner_id=None):
             UserProfile.objects.select_related('location'),
             pk=partner_id,
         )
-    elif conversations:
+    elif conversations and request.GET.get('list') != '1':
         active_partner = conversations[0]['partner']
 
     # If starting a brand-new conversation (e.g., clicked "Message Vendor"), show them at the top
@@ -1124,25 +1151,6 @@ def chat_inbox_view(request, partner_id=None):
             .select_related('vendor', 'vendor__location')
             .first()
         )
-
-    # 3. Handle sending a new message (POST only + PRG redirect)
-    if request.method == 'POST':
-        if active_partner is None:
-            messages.error(request, "Please select a recipient before sending a message.")
-            return redirect('chat:inbox')
-
-        form = MessageForm(request.POST)
-        if form.is_valid():
-            with transaction.atomic():
-                new_msg = form.save(commit=False)
-                new_msg.sender = profile          # BR-06: server-side sender binding
-                new_msg.receiver = active_partner  # BR-06: validated recipient
-                new_msg.product = attached_product  # <-- NEW (2 of 4): Save attached product (None if user clicked ×)
-                new_msg.save()
-            return redirect('chat:thread', partner_id=active_partner.pk)
-        messages.error(request, "Please fix the error below before sending.")
-    else:
-        form = MessageForm()
 
     # 4. Load private message thread strictly between logged-in user and active_partner
     thread = []

@@ -309,12 +309,12 @@ a.kl-link{color:var(--blue);font-weight:800;text-underline-offset:2px}
 .kl-row{display:flex;gap:var(--s-2);align-items:center;flex-wrap:wrap}
 .kl-pagehead{display:flex;flex-direction:column;align-items:stretch;gap:var(--s-3);margin-bottom:var(--s-4)}
 .kl-pill-scroll{
-  display:flex;align-items:center;gap:var(--s-2);
-  overflow-x:auto;padding-bottom:4px;margin-bottom:-4px;
-  scrollbar-width:none;-webkit-overflow-scrolling:touch;
+  display:flex;
+  align-items:center;
+  gap:var(--s-2);
+  flex-wrap:wrap;
 }
-.kl-pill-scroll::-webkit-scrollbar{display:none}
-.kl-pill-scroll > *{flex:none}
+.kl-pill-scroll > *{flex:0 0 auto}
 
 /* ==========================================================================
    Navigation: Sticky Top Bar + Mobile Bottom Tab Bar
@@ -1348,6 +1348,29 @@ dialog#deleteAccountDialog::backdrop{
   .kl-modal .modal-content,dialog#deleteAccountDialog .kl-card{
     background:var(--surface);-webkit-backdrop-filter:none !important;backdrop-filter:none !important;
   }
+}
+
+/* Fix chat bubble hugging text tightly + compact product card inside bubble */
+.kl-bubble{
+  width:fit-content;
+  max-width:min(82%,380px);
+  padding:9px 14px;
+  white-space:normal;
+  line-height:1.4;
+}
+.kl-bubble-text{display:block;white-space:pre-wrap;word-break:break-word}
+.kl-bubble-product{
+  display:flex;align-items:center;gap:10px;
+  padding:8px;margin-bottom:6px;border-radius:12px;
+  background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.32);
+}
+.kl-bubble-product-info{min-width:0;flex:1}
+.kl-bubble-product-name{font-weight:800;font-size:13px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kl-bubble-product-price{font-weight:800;font-size:13px;margin-top:2px;opacity:.95}
+.kl-bubble-product-link{
+  display:inline-flex;align-items:center;margin-top:5px;padding:3px 10px;
+  border-radius:999px;background:var(--surface);color:var(--blue-text);
+  font-size:12px;font-weight:800;text-decoration:none;border:1px solid var(--edge);
 }
 
 /* ===== End glass design layer ===== */
