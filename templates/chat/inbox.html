@@ -10,26 +10,26 @@
         action="{% if active_partner %}{% url 'chat:thread' active_partner.pk %}{% else %}{% url 'chat:inbox' %}{% endif %}"
         style="display:flex;gap:10px;align-items:center;margin:0">
     <input type="search"
-           id="chat-user-search"
-           name="q"
-           value="{{ search_query }}"
-           class="kl-input"
-           style="flex:1"
-           placeholder="Search user by name or @username"
-           aria-label="Search user by name or @username"
-           autocomplete="off">
+          id="chat-user-search"
+          name="q"
+          value="{{ search_query }}"
+          class="kl-input"
+          style="flex:1"
+          placeholder="Search user by name or @username"
+          aria-label="Search user by name or @username"
+          autocomplete="off">
     <button type="submit" class="kl-btn kl-btn--blue kl-btn--sm">Search</button>
     {% if search_query %}
       <a href="{% if active_partner %}{% url 'chat:thread' active_partner.pk %}{% else %}{% url 'chat:inbox' %}{% endif %}"
-         class="kl-btn kl-btn--sm">Clear</a>
+        class="kl-btn kl-btn--sm">Clear</a>
     {% endif %}
   </form>
 
   <div id="kl-user-results" class="kl-chat-results"{% if not search_query %} hidden{% endif %}>
     {% for contact in search_results %}
       <a href="{% url 'chat:thread' contact.pk %}"
-         class="kl-chat-result-item"
-         data-search="{{ contact.full_name|lower }} {{ contact.user.username|lower }} {{ contact.location.barangay_name|lower }}">
+        class="kl-chat-result-item"
+        data-search="{{ contact.full_name|lower }} {{ contact.user.username|lower }} {{ contact.location.barangay_name|lower }}">
         <span class="kl-avatar"
               style="width:32px;height:32px;font-size:13px;background:{% if contact.role == 'VENDOR' %}var(--blue){% else %}var(--red){% endif %}"
               aria-hidden="true">
@@ -50,7 +50,7 @@
       </a>
     {% endfor %}
     <div id="kl-user-results-empty"
-         style="padding:12px 14px;font-size:13px;opacity:.75;text-align:center"{% if search_results %} hidden{% endif %}>
+        style="padding:12px 14px;font-size:13px;opacity:.75;text-align:center"{% if search_results %} hidden{% endif %}>
       No matching users found.
     </div>
   </div>
@@ -61,7 +61,7 @@
   <div id="kl-chat-list" class="kl-chat-list{% if active_partner %} is-collapsed{% endif %}">
     {% for c in conversations %}
       <a href="{% url 'chat:thread' c.partner.pk %}"
-         class="kl-chat-item{% if active_partner and c.partner.pk == active_partner.pk %} is-active{% endif %}">
+        class="kl-chat-item{% if active_partner and c.partner.pk == active_partner.pk %} is-active{% endif %}">
         <span class="kl-avatar"
               style="background:{% if c.partner.role == 'VENDOR' %}var(--blue){% else %}var(--red){% endif %}"
               aria-hidden="true">
@@ -95,7 +95,7 @@
     {% if active_partner %}
       <!-- Single clean header (duplicate removed!) -->
       <div class="kl-chat-head" style="display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid var(--line);flex:none">
-        <a href="{% url 'chat:inbox' %}" class="kl-btn kl-btn--icon kl-chat-back" aria-label="Back to conversations">
+        <a href="{% url 'chat:inbox' %}?list=1" id="kl-chat-back-btn" class="kl-btn kl-btn--icon kl-chat-back" aria-label="Back to conversations">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
         </a>
         <span class="kl-avatar"

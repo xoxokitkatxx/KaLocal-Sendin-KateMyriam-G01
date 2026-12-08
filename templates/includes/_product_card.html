@@ -1,5 +1,5 @@
 {% load kalocal_tags %}
-<article class="kl-card kl-product" data-product-id="{{ product.pk }}" data-vendor-id="{{ product.vendor.pk }}">
+<article class="kl-card kl-product" data-product-id="{{ product.pk }}" data-vendor-id="{{ product.vendor.pk }}"{% if not is_sample %} data-product-detail-url="{% url 'product_detail_json' product.pk %}" style="cursor:pointer"{% endif %}>
   {% if not is_sample %}
     <button type="button"
             class="kl-fav-btn{% if product.user_liked %} is-liked{% endif %}"

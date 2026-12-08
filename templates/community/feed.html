@@ -30,9 +30,9 @@
 </div>
 
 <aside id="kl-sidebar-drawer"
-       class="offcanvas offcanvas-bottom kl-side kl-side--tight kl-drawer"
-       tabindex="-1"
-       aria-label="Community feed filters">
+      class="offcanvas offcanvas-bottom kl-side kl-side--tight kl-drawer"
+      tabindex="-1"
+      aria-label="Community feed filters">
   <div class="kl-drawer-head">
     <div class="kl-sheet-handle" aria-hidden="true"></div>
     <div style="width:100%;display:flex;align-items:center;justify-content:space-between">
@@ -50,20 +50,20 @@
       <h3>Show</h3>
       {% with qs_suffix=filter_qs %}
         <a href="{% url 'community:feed' %}?show=all{% if qs_suffix %}&{{ qs_suffix }}{% endif %}"
-           class="kl-cat{% if active_show == 'all' %} is-active{% endif %}">All Posts</a>
+          class="kl-cat{% if active_show == 'all' %} is-active{% endif %}">All Posts</a>
         <a href="{% url 'community:feed' %}?show=my_posts{% if qs_suffix %}&{{ qs_suffix }}{% endif %}"
-           class="kl-cat kl-cat--between{% if active_show == 'my_posts' %} is-active{% endif %}">
+          class="kl-cat kl-cat--between{% if active_show == 'my_posts' %} is-active{% endif %}">
           <span>My Posts</span>
           {% if unseen_boost_count > 0 %}
             <span class="kl-side-badge" aria-label="{{ unseen_boost_count }} new boosts">{{ unseen_boost_badge_text }}</span>
           {% endif %}
         </a>
         <a href="{% url 'community:feed' %}?show=mine{% if qs_suffix %}&{{ qs_suffix }}{% endif %}"
-           class="kl-cat{% if active_show == 'mine' %} is-active{% endif %}">My Barangay</a>
+          class="kl-cat{% if active_show == 'mine' %} is-active{% endif %}">My Barangay</a>
         <a href="{% url 'community:feed' %}?show=ven{% if qs_suffix %}&{{ qs_suffix }}{% endif %}"
-           class="kl-cat{% if active_show == 'ven' %} is-active{% endif %}">Vendors</a>
+          class="kl-cat{% if active_show == 'ven' %} is-active{% endif %}">Vendors</a>
         <a href="{% url 'community:feed' %}?show=con{% if qs_suffix %}&{{ qs_suffix }}{% endif %}"
-           class="kl-cat{% if active_show == 'con' %} is-active{% endif %}">Consumers</a>
+          class="kl-cat{% if active_show == 'con' %} is-active{% endif %}">Consumers</a>
       {% endwith %}
     </div>
 
@@ -92,7 +92,7 @@
 
         <label for="feed-max-price">Max price (&#8369;)</label>
         <input type="number" id="feed-max-price" name="max_price" class="kl-input"
-               min="1" step="0.01" placeholder="Any price" value="{{ max_price_param }}">
+              min="1" step="0.01" placeholder="Any price" value="{{ max_price_param }}">
 
         <label for="feed-date">Date made</label>
         <select id="feed-date" name="date" class="kl-input">
@@ -162,9 +162,13 @@
 {% include 'community/_edit_post_modal.html' %}
 {% include 'community/_delete_post_modal.html' %}
 {% include 'community/_inactive_post_modal.html' %}
+{% include 'includes/_product_detail_modal.html' %}
+{% include 'vendors/_store_location_modal.html' %}
 {% endblock %}
 
 {% block extra_js %}
   <script src="{% static 'vendor/leaflet/leaflet.js' %}"></script>
   <script src="{% static 'js/community_feed.js' %}"></script>
+  <script src="{% static 'js/store_location_modal.js' %}?v=2"></script>
+  <script src="{% static 'js/product_modals.js' %}"></script>
 {% endblock %}

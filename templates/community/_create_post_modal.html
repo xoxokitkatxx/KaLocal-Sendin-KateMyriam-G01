@@ -83,6 +83,18 @@
           </div>
         </div>
 
+        {% if profile.role == 'VENDOR' and vendor_active_products %}
+          <div style="margin-top:10px">
+            <label for="kl-post-product" style="margin-top:0">Attach Active Product (Optional)</label>
+            <select id="kl-post-product" name="product" class="kl-input">
+              <option value="">None</option>
+              {% for prod in vendor_active_products %}
+                <option value="{{ prod.pk }}">{{ prod.name }} — &#8369;{{ prod.price|floatformat:2 }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        {% endif %}
+
         <div id="kl-post-pin-status" style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;opacity:.8;margin-top:12px">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#C8202B" stroke-width="2" aria-hidden="true">
             <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>

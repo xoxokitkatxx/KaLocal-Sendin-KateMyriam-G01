@@ -1,14 +1,14 @@
 {% load kalocal_tags %}
 <article class="kl-card kl-post"
-         data-post-id="{{ post.pk }}"
-         data-edit-url="{% url 'community:post_update' post.pk %}"
-         data-delete-url="{% url 'community:post_delete' post.pk %}"
-         data-barangay-id="{% if post.barangay %}{{ post.barangay.pk }}{% else %}{{ post.author.location.pk }}{% endif %}"
-         data-category="{{ post.category|default:'' }}"
-         data-price="{% if post.price is not None %}{{ post.price }}{% endif %}"
-         data-is-active="{% if post.is_active %}1{% else %}0{% endif %}"
-         data-lat="{{ post.latitude|default:'' }}"
-         data-lng="{{ post.longitude|default:'' }}">
+        data-post-id="{{ post.pk }}"
+        data-edit-url="{% url 'community:post_update' post.pk %}"
+        data-delete-url="{% url 'community:post_delete' post.pk %}"
+        data-barangay-id="{% if post.barangay %}{{ post.barangay.pk }}{% else %}{{ post.author.location.pk }}{% endif %}"
+        data-category="{{ post.category|default:'' }}"
+        data-price="{% if post.price is not None %}{{ post.price }}{% endif %}"
+        data-is-active="{% if post.is_active %}1{% else %}0{% endif %}"
+        data-lat="{{ post.latitude|default:'' }}"
+        data-lng="{{ post.longitude|default:'' }}">
   <div class="kl-row" style="justify-content:space-between;margin-bottom:12px">
     <div class="kl-row">
       <span class="kl-avatar"
@@ -61,6 +61,17 @@
       {% for img in post.images.all %}
         <img src="{{ img.image.url }}" data-img-id="{{ img.pk }}" alt="Photo attached by {{ post.author.full_name }}" loading="lazy">
       {% endfor %}
+    </div>
+  {% endif %}
+
+  {% if post.product %}
+    <div class="kl-chat-attach" style="margin:0 0 14px;border-style:solid">
+      {% if post.product.image %}<img src="{{ post.product.image.url }}" alt="{{ post.product.name }}" class="kl-chat-attach-img" loading="lazy">{% else %}<div class="kl-thumb-sm">No Image</div>{% endif %}
+      <div style="min-width:0;flex:1">
+        <div style="font-weight:800;font-size:15px">{{ post.product.name }}</div>
+        <div style="font:400 20px/1.1 Lobster,cursive;color:var(--red)">&#8369;{{ post.product.price|floatformat:2 }}</div>
+      </div>
+      <button type="button" class="kl-btn kl-btn--blue kl-btn--sm" data-product-detail-url="{% url 'product_detail_json' post.product.pk %}">View Product</button>
     </div>
   {% endif %}
 

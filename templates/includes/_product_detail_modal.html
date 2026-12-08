@@ -1,0 +1,76 @@
+<!-- Reusable Expanded Product Detail Modal (Consumer, Vendor & Community Feed) -->
+<div class="modal fade kl-modal" id="productDetailModal" tabindex="-1" aria-labelledby="pdTitle" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable" style="max-width:860px">
+    <div class="modal-content" style="position:relative;padding:0;overflow:hidden">
+      <button type="button" class="kl-modal-close" data-bs-dismiss="modal" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+
+      <div id="kl-pd-loading" style="text-align:center;padding:56px 24px" hidden>
+        <div class="spinner-border text-primary" role="status"></div>
+      </div>
+
+      <div id="kl-pd-body" class="kl-pd-grid" hidden>
+        <!-- Left: Photo Carousel + Thumbnails -->
+        <div class="kl-pd-media">
+          <div class="kl-pd-stage">
+            <span id="kl-pd-counter" class="kl-pd-chip">1 / 1</span>
+            <img id="kl-pd-main-img" src="" alt="" hidden>
+            <div id="kl-pd-placeholder" class="kl-ph" style="height:100%;border:0">No photos yet</div>
+            <button type="button" id="kl-pd-prev" class="kl-pd-arrow kl-pd-arrow--l" aria-label="Previous photo" hidden>&lsaquo;</button>
+            <button type="button" id="kl-pd-next" class="kl-pd-arrow kl-pd-arrow--r" aria-label="Next photo" hidden>&rsaquo;</button>
+          </div>
+          <div id="kl-pd-thumbs" class="kl-pd-thumbs"></div>
+        </div>
+
+        <!-- Right: Product Details + Role-Based Actions -->
+        <div class="kl-pd-info">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding-right:42px">
+            <span id="kl-pd-cat" class="kl-tag"></span>
+            <button type="button" id="kl-pd-like-btn" class="kl-fav-btn" style="position:static" aria-label="Like product" hidden>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+            </button>
+          </div>
+
+          <h2 id="pdTitle" style="font-size:32px;margin:10px 0 4px"></h2>
+          <div id="kl-pd-price" class="kl-price" style="font-size:28px;margin-bottom:12px"></div>
+
+          <!-- Consumer view: vendor chip -->
+          <div id="kl-pd-vendor-card" class="kl-sl-card" style="display:flex;align-items:center;gap:12px;padding:12px;margin-bottom:14px" hidden>
+            <span id="kl-pd-vendor-avatar" class="kl-avatar" style="background:var(--blue)">K</span>
+            <div style="min-width:0">
+              <div id="kl-pd-vendor-name" style="font-weight:800;font-size:15px"></div>
+              <div id="kl-pd-vendor-loc" class="kl-muted" style="font-size:13px"></div>
+            </div>
+          </div>
+
+          <!-- Vendor view: status badge -->
+          <div id="kl-pd-owner-status" style="margin-bottom:12px" hidden></div>
+
+          <p id="kl-pd-desc" style="margin:0 0 16px;font-size:14px;line-height:1.55"></p>
+
+          <dl class="kl-pd-meta">
+            <dt>Category</dt><dd id="kl-pd-meta-cat"></dd>
+            <dt>Barangay</dt><dd id="kl-pd-meta-brgy"></dd>
+            <dt>Posted</dt><dd id="kl-pd-meta-posted"></dd>
+            <dt>Photos</dt><dd id="kl-pd-meta-photos"></dd>
+          </dl>
+
+          <!-- Consumer actions (reuses existing .kl-view-store-loc-btn for stacked Store Location modal!) -->
+          <div id="kl-pd-consumer-actions" class="kl-pd-actions" hidden>
+            <button type="button" id="kl-pd-view-loc-btn" class="kl-btn kl-view-store-loc-btn" data-location-url="">
+              View location
+            </button>
+            <a href="#" id="kl-pd-msg-btn" class="kl-btn kl-btn--blue">Message vendor</a>
+          </div>
+
+          <!-- Vendor owner actions -->
+          <div id="kl-pd-owner-actions" class="kl-pd-actions" hidden>
+            <button type="button" id="kl-pd-edit-btn" class="kl-btn kl-btn--blue">Edit card</button>
+            <a href="#" id="kl-pd-delete-btn" class="kl-btn kl-btn--danger">Remove card</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

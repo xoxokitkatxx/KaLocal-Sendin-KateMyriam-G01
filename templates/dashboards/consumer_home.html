@@ -79,10 +79,14 @@
 </section>
 
 {% include 'includes/_location_modal.html' %}
+{% include 'includes/_product_detail_modal.html' %}
+{% include 'vendors/_store_location_modal.html' %}
 {% endblock %}
 
 {% block extra_js %}
   <script src="{% static 'vendor/leaflet/leaflet.js' %}"></script>
   <script src="{% static 'js/location_modal.js' %}"></script>
   <script src="{% static 'js/consumer_likes.js' %}"></script>
+  <script src="{% static 'js/store_location_modal.js' %}?v=2"></script>
+  <script src="{% static 'js/product_modals.js' %}"></script>
 {% endblock %}
