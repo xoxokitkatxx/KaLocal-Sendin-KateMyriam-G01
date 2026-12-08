@@ -41,7 +41,7 @@ from django.template.loader import render_to_string
 from io import BytesIO
 from django.core.files.base import ContentFile
 from PIL import Image, ImageOps
-
+from django.utils.http import url_has_allowed_host_and_scheme
 import logging
 import re
 from django.contrib.auth.models import User
@@ -201,8 +201,113 @@ def register_view(request):
     else:
         form = KaLocalRegistrationForm()
 
-    return render(request, 'accounts/register.html', {'form': form})
+    return render(request, 'accounts/register.html', {
+    'form': form,
+    'barangays': Location.objects.all(),
+})
 
+def _get_landing_context():
+    """Return cached (10 min) public stats, category counts, and top 3 active vendors."""
+    cached = cache.get('kl_landing_public_data')
+    if cached is not None:
+        return cached
+
+    active_vendors_qs = UserProfile.objects.filter(
+        role=UserProfile.ROLE_VENDOR,
+        is_active_member=True,
+    )
+    vendor_count = active_vendors_qs.count()
+    barangay_count = (
+        active_vendors_qs.filter(location__isnull=False)
+        .values('location_id')
+        .distinct()
+        .count()
+    )
+    visible_products = Product.objects.visible()
+    listing_count = visible_products.count()
+
+    # Real active listing count per category
+    raw_cat_counts = {
+        row['category']: row['total']
+        for row in visible_products.values('category').annotate(total=Count('product_id'))
+    }
+    category_tiles = [
+        {
+            'code': 'FOOD',
+            'name': 'Cooked Food & Delicacies',
+            'count': raw_cat_counts.get('FOOD', 0),
+            'icon': 'food',
+        },
+        {
+            'code': 'PRODUCE',
+            'name': 'Fresh Produce',
+            'count': raw_cat_counts.get('PRODUCE', 0),
+            'icon': 'produce',
+        },
+        {
+            'code': 'GROCERY',
+            'name': 'Sari-Sari & Groceries',
+            'count': raw_cat_counts.get('GROCERY', 0),
+            'icon': 'grocery',
+        },
+        {
+            'code': 'SERVICES',
+            'name': 'Home Services',
+            'count': raw_cat_counts.get('SERVICES', 0),
+            'icon': 'services',
+        },
+    ]
+
+    top_vendors = list(get_top_vendors_all(limit=3))
+
+    data = {
+        'vendor_count_display': f'{vendor_count:,}+',
+        'barangay_count_display': f'{barangay_count:,}+',
+        'listing_count_display': f'{listing_count:,}+',
+        'category_tiles': category_tiles,
+        'top_vendors': top_vendors,
+    }
+    cache.set('kl_landing_public_data', data, 600)  # 10 minutes
+    return data
+
+
+def login_view(request):
+    if request.user.is_authenticated:
+        if request.user.is_superuser:
+            return redirect('admin:index')
+        return redirect('dashboard')
+
+    next_url = request.POST.get('next') or request.GET.get('next', '')
+
+    if request.method == 'POST':
+        form = AuthenticationForm(request, data=request.POST)
+        if form.is_valid():
+            user = form.get_user()
+            login(request, user)
+            messages.success(request, f"Welcome back, {user.username}!")
+            if user.is_superuser:
+                return redirect('admin:index')
+            if next_url and url_has_allowed_host_and_scheme(
+                next_url,
+                allowed_hosts={request.get_host()},
+                require_https=request.is_secure(),
+            ):
+                return redirect(next_url)
+            return redirect('dashboard')
+        else:
+            messages.error(request, "Invalid username or password.")
+    else:
+        form = AuthenticationForm()
+
+    for field in form.fields.values():
+        field.widget.attrs['class'] = 'lp-input'
+
+    return render(request, 'accounts/login.html', {
+        'form': form,
+        'next': next_url,
+        'landing': _get_landing_context(),
+        'current_year': timezone.now().year,
+    })
 
 def login_view(request):
     if request.user.is_authenticated:
@@ -377,6 +482,7 @@ def profile_view(request):
     return render(request, 'accounts/profile.html', {
         'profile': profile,
         'form': form,
+        'barangays': Location.objects.all(),
     })
 
 ALLOWED_AVATAR_TYPES = {'image/jpeg', 'image/png', 'image/webp'}
@@ -1002,6 +1108,23 @@ def chat_inbox_view(request, partner_id=None):
         convo['unread'] = count
         convo['unread_text'] = '9+' if count > 9 else (str(count) if count > 0 else '')
 
+    # <-- NEW (1 of 4): Read optional attached product from ?product= (GET) or product_id (POST)
+    attached_product = None
+    raw_product_id = (
+        request.POST.get('product_id', '').strip()
+        if request.method == 'POST'
+        else request.GET.get('product', '').strip()
+    )
+    if active_partner is not None and raw_product_id.isdecimal():
+        attached_product = (
+            Product.objects.filter(
+                pk=int(raw_product_id),
+                vendor__in=[active_partner, profile],
+            )
+            .select_related('vendor', 'vendor__location')
+            .first()
+        )
+
     # 3. Handle sending a new message (POST only + PRG redirect)
     if request.method == 'POST':
         if active_partner is None:
@@ -1014,6 +1137,7 @@ def chat_inbox_view(request, partner_id=None):
                 new_msg = form.save(commit=False)
                 new_msg.sender = profile          # BR-06: server-side sender binding
                 new_msg.receiver = active_partner  # BR-06: validated recipient
+                new_msg.product = attached_product  # <-- NEW (2 of 4): Save attached product (None if user clicked ×)
                 new_msg.save()
             return redirect('chat:thread', partner_id=active_partner.pk)
         messages.error(request, "Please fix the error below before sending.")
@@ -1028,11 +1152,11 @@ def chat_inbox_view(request, partner_id=None):
                 Q(sender=profile, receiver=active_partner)
                 | Q(sender=active_partner, receiver=profile)
             )
-            .select_related('sender', 'receiver')
+            .select_related('sender', 'receiver', 'product')  # <-- UPDATED (3 of 4): Also fetch msg.product
             .order_by('sent_at', 'message_id')
         )
 
-        # 5. Search users by full name, username, or barangay (always excluding self per BR-07)
+    # 5. Search users by full name, username, or barangay (always excluding self per BR-07)
     search_query = request.GET.get('q', '').strip()
     contacts_qs = (
         UserProfile.objects.exclude(pk=profile.pk)
@@ -1056,6 +1180,7 @@ def chat_inbox_view(request, partner_id=None):
         'form': form,
         'search_query': search_query,
         'search_results': search_results,
+        'attached_product': attached_product,  # <-- NEW (4 of 4): Send product to template for the preview card
     })
 
 @login_required

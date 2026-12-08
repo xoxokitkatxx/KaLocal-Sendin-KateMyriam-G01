@@ -1,11 +1,40 @@
 {% load kalocal_tags %}
-<aside class="kl-side kl-side--vendor" aria-label="Filters and navigation">
-  <style>
-    button.kl-cat{width:100%;text-align:left;border:0;background:transparent;cursor:pointer;font:inherit}
-    button.kl-cat:hover{background:var(--sun-tint)}
-    button.kl-cat.is-active{background:var(--blue);color:#fff}
-    button.kl-cat.is-active:hover{background:var(--blue-dark)}
-  </style>
+<!-- Mobile compact profile + Filters trigger (< 900px) -->
+<div class="kl-mobile-bar">
+  <div class="kl-vendor-id">
+    <span class="kl-avatar" style="width:44px;height:44px;font-size:18px" aria-hidden="true">
+      {% if profile.profile_photo %}<img src="{{ profile.profile_photo.url }}" alt="{{ profile.full_name }}">{% else %}{{ profile.full_name|initial }}{% endif %}
+    </span>
+    <div class="kl-vendor-id-text">
+      <strong style="font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ profile.full_name }}</strong>
+      <span class="kl-muted" style="font-size:12px">{{ profile.location.barangay_name }}</span>
+    </div>
+  </div>
+  <button type="button"
+          class="kl-btn kl-btn--blue kl-btn--sm"
+          data-bs-toggle="offcanvas"
+          data-bs-target="#kl-sidebar-drawer"
+          aria-controls="kl-sidebar-drawer">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+    <span>Filters</span>
+    {% if request.GET.q or request.GET.category or request.GET.min_price or request.GET.max_price or request.GET.freshness %}
+      <span class="kl-filter-count" aria-label="Active filters">&bull;</span>
+    {% endif %}
+  </button>
+</div>
+
+<aside id="kl-sidebar-drawer"
+       class="offcanvas offcanvas-bottom kl-side kl-side--vendor kl-drawer"
+       tabindex="-1"
+       aria-label="Filters and navigation">
+  <div class="kl-drawer-head">
+    <div class="kl-sheet-handle" aria-hidden="true"></div>
+    <div style="width:100%;display:flex;align-items:center;justify-content:space-between">
+      <h2 style="font-size:24px;margin:0">Filters &amp; Location</h2>
+      <button type="button" class="kl-btn kl-btn--icon" data-bs-dismiss="offcanvas" aria-label="Close filters">&times;</button>
+    </div>
+  </div>
+  <div class="kl-drawer-body">
 
   <!-- 1. User Card -->
     <div class="kl-side-section">
@@ -55,7 +84,7 @@
     <div class="kl-side-section">
       <h3>Location</h3>
       <label for="kl-barangay">Barangay</label>
-      <select id="kl-barangay" name="location" class="kl-input" onchange="this.form.submit()">
+      <select id="kl-barangay" name="location" class="kl-input" data-kl-searchable-brgy onchange="this.form.submit()">
         <option value="{{ profile.location.pk }}"{% if selected_location and selected_location.pk == profile.location.pk %} selected{% endif %}>
           {{ profile.location.barangay_name }}, {{ profile.location.city }}
         </option>
@@ -69,13 +98,13 @@
             </option>
           {% endif %}
         {% endfor %}
-      </select>
+      </>
       <button type="button"
               id="kl-live-loc-btn"
               data-kl-location="live"
               class="kl-btn kl-btn--yellow kl-btn--block kl-btn--sm"
               style="margin-top:8px">
-        Use My Live Location
+        Use My Location
       </button>
 
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
@@ -146,4 +175,5 @@
       <a href="{% url 'dashboard' %}" class="kl-btn kl-btn--block kl-btn--sm" style="margin-top:8px">Reset Filters</a>
     </div>
   </form>
+</div>
 </aside>

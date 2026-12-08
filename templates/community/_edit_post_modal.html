@@ -1,4 +1,4 @@
-<div class="modal fade kl-modal"
+<div class="modal fade kl-modal kl-modal--fullscreen-sm"
      id="editPostModal"
      tabindex="-1"
      aria-labelledby="editPostTitle"
@@ -37,7 +37,7 @@
         <div class="kl-grid-2 kl-post-fields" style="gap:12px;margin-top:8px">
           <div>
             <label for="kl-edit-brgy" style="margin-top:0">Barangay</label>
-            <select id="kl-edit-brgy" name="barangay" class="kl-input">
+            <select id="kl-edit-brgy" name="barangay" class="kl-input" data-kl-searchable-brgy>
               {% for brgy in barangays %}
                 <option value="{{ brgy.pk }}">{{ brgy.barangay_name }}</option>
               {% endfor %}

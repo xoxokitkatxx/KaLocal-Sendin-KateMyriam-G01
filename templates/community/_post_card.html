@@ -14,7 +14,7 @@
       <span class="kl-avatar"
             style="background:{% if post.author.role == 'VENDOR' %}var(--red){% else %}var(--blue){% endif %}"
             aria-hidden="true">
-        {% if user.profile.profile_photo %}<img src="{{ user.profile.profile_photo.url }}" alt="">{% else %}{{ display_name|initial }}{% endif %}
+        {% if post.author.profile_photo %}<img src="{{ post.author.profile_photo.url }}" alt="" loading="lazy">{% else %}{{ post.author.full_name|initial }}{% endif %}
       </span>
       <div>
         <div class="kl-row" style="gap:8px">
@@ -59,7 +59,7 @@
   {% if post.images.all %}
     <div class="kl-post-gallery">
       {% for img in post.images.all %}
-        <img src="{{ img.image.url }}" data-img-id="{{ img.pk }}" alt="Photo attached by {{ post.author.full_name }}">
+        <img src="{{ img.image.url }}" data-img-id="{{ img.pk }}" alt="Photo attached by {{ post.author.full_name }}" loading="lazy">
       {% endfor %}
     </div>
   {% endif %}

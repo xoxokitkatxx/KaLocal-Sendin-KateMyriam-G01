@@ -3,8 +3,12 @@ from .models import CommunityPostBoost, Message, UserProfile
 
 
 def navigation_and_unread(request):
+    raw_theme = request.COOKIES.get('kl_theme', '')
+    kl_theme = raw_theme if raw_theme in ('light', 'dark') else ''
+
     if not request.user.is_authenticated:
         return {
+            'kl_theme': kl_theme,
             'nav_items': [],
             'active_nav': '',
             'unread_count': 0,
@@ -12,7 +16,7 @@ def navigation_and_unread(request):
             'unseen_boost_count': 0,
             'unseen_boost_badge_text': '',
         }
-
+    
     # Determine home dashboard URL based on user role
     try:
         role = request.user.profile.role
@@ -62,6 +66,7 @@ def navigation_and_unread(request):
     )
 
     return {
+        'kl_theme': kl_theme,
         'nav_items': nav_items,
         'active_nav': active_nav,
         'unread_count': unread_count,

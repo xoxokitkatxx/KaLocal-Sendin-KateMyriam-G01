@@ -1,5 +1,5 @@
 {% load kalocal_tags %}
-<div class="modal fade kl-modal"
+<div class="modal fade kl-modal kl-modal--fullscreen-sm"
      id="createPostModal"
      tabindex="-1"
      data-bs-backdrop="static"
@@ -56,7 +56,7 @@
         <div class="kl-grid-2 kl-post-fields" style="gap:12px;margin-top:8px">
           <div>
             <label for="kl-post-brgy" style="margin-top:0">Barangay</label>
-            <select id="kl-post-brgy" name="barangay" class="kl-input">
+            <select id="kl-post-brgy" name="barangay" class="kl-input" data-kl-searchable-brgy>
               {% for brgy in barangays %}
                 <option value="{{ brgy.pk }}"{% if brgy.pk == profile.location.pk %} selected{% endif %}>
                   {{ brgy.barangay_name }}

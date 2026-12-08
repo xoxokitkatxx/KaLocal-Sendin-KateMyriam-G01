@@ -3,10 +3,6 @@
 {% block title %}Top Vendors | KaLocal{% endblock %}
 
 {% block extra_css %}
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-        rel="stylesheet"
-        integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
-        crossorigin="anonymous">
   <link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">
 {% endblock %}
 
@@ -21,37 +17,21 @@
         ranked by active listings and likes received
       </p>
     </div>
-    <div class="kl-row">
+    <div class="kl-pill-scroll">
       <a href="{% url 'vendors:top' %}?barangay=all"
          class="kl-btn {% if is_all_cebu %}kl-btn--blue {% endif %}kl-btn--sm">
         All
       </a>
       <button type="button"
-              class="kl-btn kl-btn--yellow kl-btn--sm"
-              data-bs-toggle="collapse"
-              data-bs-target="#barangaySwitcher"
-              aria-expanded="false"
-              aria-controls="barangaySwitcher">
-        Switch Barangay
+        class="kl-btn kl-btn--yellow kl-btn--sm"
+        data-kl-brgy-picker
+        data-bp-mode="navigate"
+        data-bp-url="{% url 'vendors:top' %}"
+        data-bp-param="barangay"
+        data-bp-current="{{ barangay.barangay_name }}, {{ barangay.city }}">
+        Change Location
       </button>
     </div>
-  </div>
-
-  <div class="collapse" id="barangaySwitcher">
-    <form method="get"
-          action="{% url 'vendors:top' %}"
-          class="kl-row"
-          style="margin-top:16px;padding-top:16px;border-top:1px solid var(--line)">
-      <label for="top-barangay-select" style="margin:0">Barangay:</label>
-      <select id="top-barangay-select" name="barangay" class="kl-input" style="max-width:300px">
-        {% for loc in barangays %}
-          <option value="{{ loc.pk }}"{% if loc.pk == barangay.pk %} selected{% endif %}>
-            {{ loc.barangay_name }}, {{ loc.city }}
-          </option>
-        {% endfor %}
-      </select>
-      <button type="submit" class="kl-btn kl-btn--blue kl-btn--sm">Apply</button>
-    </form>
   </div>
 </section>
 
@@ -85,11 +65,12 @@
     </p>
     <button type="button"
             class="kl-btn kl-btn--yellow kl-btn--sm"
-            data-bs-toggle="collapse"
-            data-bs-target="#barangaySwitcher"
-            aria-expanded="false"
-            aria-controls="barangaySwitcher">
-      Switch Barangay
+            data-kl-brgy-picker
+            data-bp-mode="navigate"
+            data-bp-url="{% url 'vendors:top' %}"
+            data-bp-param="barangay"
+            data-bp-current="{{ barangay.barangay_name }}, {{ barangay.city }}">
+      Change Location
     </button>
   </section>
 {% endif %}
@@ -117,17 +98,12 @@
 </div>
 
 {% include 'vendors/_store_location_modal.html' %}
+{% include 'includes/_barangay_picker_modal.html' %}
 {% endblock %}
 
 {% block extra_js %}
-  <script src="https://code.jquery.com/jquery-3.7.1.min.js"
-          integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo="
-          crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
-          integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
-          crossorigin="anonymous"></script>
   <script src="{% static 'vendor/leaflet/leaflet.js' %}"></script>
-  <script src="{% static 'js/store_location_modal.js' %}"></script>
+  <script src="{% static 'js/store_location_modal.js' %}?v=2"></script>
   <script src="{% static 'js/top_vendors.js' %}"></script>
 {% endblock %}
 
