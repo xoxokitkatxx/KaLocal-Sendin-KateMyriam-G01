@@ -1373,5 +1373,49 @@ dialog#deleteAccountDialog::backdrop{
   font-size:12px;font-weight:800;text-decoration:none;border:1px solid var(--edge);
 }
 
+/* Fixed-size uniform product cards */
+.kl-product{display:flex;flex-direction:column;height:100%}
+.kl-product-img,.kl-ph{width:100%;height:175px;aspect-ratio:auto;object-fit:cover;flex:none}
+.kl-product-body{display:flex;flex-direction:column;flex:1;padding:14px}
+.kl-product-body h3{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.5em}
+.kl-product-body .kl-btn--block{margin-top:auto}
+
+/* Mobile chat overflow fix when a product card is attached */
+.kl-chat-shell,.kl-chat-pane,.kl-chat-scroll,.kl-chat-attach{min-width:0;max-width:100%}
+.kl-chat-pane > form{padding:10px 12px !important;min-width:0;max-width:100%}
+.kl-chat-scroll{overflow-x:hidden;padding:12px}
+.kl-bubble{max-width:86%}
+.kl-bubble-product{max-width:100%;min-width:0}
+.kl-bubble-product-name{white-space:normal;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.kl-chat-attach{max-width:100%;overflow:hidden}
+.kl-chat-attach > div{min-width:0;flex:1}
+
+/* Store location modal on mobile: hug content cleanly instead of giant empty bottom space */
+@media (max-width: 699.98px){
+  #storeLocationModal .modal-content{
+    min-height:auto !important;
+    max-height:92dvh;
+    border-radius:var(--r-lg) var(--r-lg) 0 0 !important;
+  }
+}
+
+/* Expanded Product Detail Modal (Consumer, Vendor, Community Feed) */
+.kl-pd-grid{display:grid;grid-template-columns:1fr;gap:0}
+.kl-pd-media{background:var(--surface-2);padding:18px;display:flex;flex-direction:column;gap:12px}
+.kl-pd-stage{position:relative;aspect-ratio:4/3;border-radius:16px;overflow:hidden;border:1px solid var(--edge);background:var(--tint)}
+.kl-pd-stage img{width:100%;height:100%;object-fit:cover;display:block}
+.kl-pd-chip{position:absolute;top:10px;right:10px;z-index:2;padding:3px 10px;border-radius:999px;background:var(--surface-glass);font:800 12px Nunito,sans-serif;border:1px solid var(--edge)}
+.kl-pd-arrow{position:absolute;top:50%;transform:translateY(-50%);width:36px;height:36px;border-radius:50%;border:1px solid var(--edge);background:var(--surface-glass);font-size:22px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.kl-pd-arrow--l{left:10px}.kl-pd-arrow--r{right:10px}
+.kl-pd-thumbs{display:flex;gap:8px;flex-wrap:wrap}
+.kl-pd-thumb{width:56px;height:56px;padding:0;border-radius:10px;overflow:hidden;border:2px solid transparent;cursor:pointer;background:none}
+.kl-pd-thumb.is-active{border-color:var(--blue-text)}
+.kl-pd-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.kl-pd-info{padding:24px;display:flex;flex-direction:column}
+.kl-pd-meta{display:grid;grid-template-columns:90px 1fr;gap:6px 12px;margin:0 0 18px;font-size:14px}
+.kl-pd-meta dt{color:var(--ink-muted);font-weight:700}.kl-pd-meta dd{margin:0;font-weight:800}
+.kl-pd-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:auto}
+@media (min-width: 700px){.kl-pd-grid{grid-template-columns:1.05fr 1fr}}
+
 /* ===== End glass design layer ===== */
 

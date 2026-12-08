@@ -81,10 +81,10 @@
   {% endif %}
 
   {% for product in products %}
-    <div class="kl-listing">
+    <div class="kl-listing" data-product-detail-url="{% url 'product_detail_json' product.pk %}" style="cursor:pointer">
       {% if product.image %}
         <img src="{{ product.image.url }}" alt="{{ product.name }}"
-             style="width:76px;height:76px;object-fit:cover;border-radius:10px;border:1px solid var(--line)">
+            style="width:76px;height:76px;object-fit:cover;border-radius:10px;border:1px solid var(--line)">
       {% else %}
         <div class="kl-thumb">No Image</div>
       {% endif %}
@@ -106,10 +106,11 @@
           {% endif %}
         </div>
         <div style="display:flex;gap:8px;flex-wrap:nowrap">
-          <a href="{% url 'product_update' product.pk %}" class="kl-btn kl-btn--sm">Edit</a>
+          <a href="{% url 'product_update' product.pk %}" class="kl-btn kl-btn--sm" data-open-product-edit="{% url 'product_detail_json' product.pk %}">Edit</a>
           <a href="{% url 'product_delete' product.pk %}" class="kl-btn kl-btn--red kl-btn--sm">Remove</a>
         </div>
       </div>
+    </div>
   {% empty %}
     <div class="kl-listing" style="justify-content:center;flex-direction:column;padding:32px;text-align:center">
       {% if request.GET.q %}
@@ -119,16 +120,19 @@
         <p style="margin:0 0 14px;font-weight:700">No active products to show.</p>
       {% else %}
         <p style="margin:0 0 14px;font-weight:700">You haven&rsquo;t added any products yet.</p>
-        <a href="{% url 'product_create' %}" class="kl-btn kl-btn--red kl-btn--sm">+ Add Your First Product</a>
+        <a href="{% url 'product_create' %}" class="kl-btn kl-btn--red kl-btn--sm" data-open-product-create>+ Add Your First Product</a>
       {% endif %}
     </div>
   {% endfor %}
 </section>
 
 {% include 'includes/_location_modal.html' %}
+{% include 'includes/_product_detail_modal.html' %}
+{% include 'includes/_product_form_modal.html' %}
 {% endblock %}
 
 {% block extra_js %}
   <script src="{% static 'vendor/leaflet/leaflet.js' %}"></script>
   <script src="{% static 'js/location_modal.js' %}"></script>
+  <script src="{% static 'js/product_modals.js' %}"></script>
 {% endblock %}

@@ -126,6 +126,22 @@ class Product(models.Model):
     def __str__(self):
         return f"{self.name} - {self.vendor.full_name}"
 
+
+class ProductImage(models.Model):
+    image_id = models.AutoField(primary_key=True)
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.CASCADE,
+        related_name='extra_images',
+    )
+    image = models.ImageField(upload_to='product_images/')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'product_images'
+        ordering = ['image_id']
+
+
 class CommunityPost(models.Model):
     post_id = models.AutoField(primary_key=True)
     author = models.ForeignKey(
@@ -136,6 +152,13 @@ class CommunityPost(models.Model):
     )
     barangay = models.ForeignKey(
         Location,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='community_posts',
+    )
+    product = models.ForeignKey(
+        Product,
         on_delete=models.SET_NULL,
         null=True,
         blank=True,

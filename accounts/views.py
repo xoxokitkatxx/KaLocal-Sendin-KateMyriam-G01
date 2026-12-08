@@ -6,7 +6,8 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.utils import timezone
-from .models import UserProfile, Location, Product, CommunityPost, Message, ProductLike
+from django.utils.timesince import timesince
+from .models import UserProfile, Location, Product, ProductImage, CommunityPost, Message, ProductLike
 from .forms import (KaLocalRegistrationForm, UserProfileUpdateForm, ProductForm, CommunityPostForm, MessageForm, )
 from django.db import transaction
 from django.db.models import Q, Count
@@ -51,6 +52,7 @@ from django.core.cache import cache
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.mail import send_mail
 from django.core.validators import validate_email
+
 
 logger = logging.getLogger(__name__)
 
@@ -524,56 +526,101 @@ def delete_account_view(request):
 @login_required
 def product_create_view(request):
     profile = _get_or_create_user_profile(request.user)
-    
+    is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+
     # Security: Restrict to VENDOR role only
     if profile.role != UserProfile.ROLE_VENDOR:
+        if is_ajax:
+            return JsonResponse({'ok': False, 'errors': {'__all__': ['Only vendors can manage products.']}}, status=403)
         messages.error(request, "Access denied. Only vendors can manage products.")
         return redirect('dashboard')
 
     if request.method == 'POST':
-        # request.FILES is required for image uploads
         form = ProductForm(request.POST, request.FILES)
         if form.is_valid():
             with transaction.atomic():
                 product = form.save(commit=False)
-                product.vendor = profile  # Link product to the logged-in vendor
+                product.vendor = profile
                 product.save()
+
+                # Handle up to 4 photos from the modal
+                extra_files = request.FILES.getlist('photos')[:4]
+                if extra_files:
+                    if not product.image:
+                        product.image = extra_files[0]
+                        product.save(update_fields=['image'])
+                        extra_files = extra_files[1:]
+                    for f in extra_files[:3]:
+                        ProductImage.objects.create(product=product, image=f)
+
+            if is_ajax:
+                return JsonResponse({'ok': True, 'product_id': product.pk})
             messages.success(request, f"'{product.name}' was successfully added to your catalog!")
             return redirect('vendor_dashboard')
+
+        if is_ajax:
+            return JsonResponse({'ok': False, 'errors': form.errors}, status=400)
     else:
         form = ProductForm()
 
     return render(request, 'accounts/product_form.html', {
         'form': form,
-        'action': 'Add New'
+        'action': 'Add New',
     })
+
 
 @login_required
 def product_update_view(request, pk):
     profile = _get_or_create_user_profile(request.user)
-    
+    is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+
     if profile.role != UserProfile.ROLE_VENDOR:
+        if is_ajax:
+            return JsonResponse({'ok': False, 'errors': {'__all__': ['Only vendors can manage products.']}}, status=403)
         messages.error(request, "Access denied. Only vendors can manage products.")
         return redirect('dashboard')
 
-    # Fetch the product and ensure it belongs to the logged-in vendor
     product = get_object_or_404(Product, pk=pk, vendor=profile)
 
     if request.method == 'POST':
-        # Pass 'instance=product' to update the existing record instead of creating a new one
         form = ProductForm(request.POST, request.FILES, instance=product)
         if form.is_valid():
             with transaction.atomic():
-                form.save()
+                product = form.save()
+
+                # 1. Remove any photos the vendor deleted in the modal
+                remove_ids = request.POST.getlist('remove_photos')
+                if 'cover' in remove_ids and product.image:
+                    product.image.delete(save=False)
+                    product.image = None
+                    product.save(update_fields=['image'])
+                extra_remove_ids = [int(i) for i in remove_ids if str(i).isdecimal()]
+                if extra_remove_ids:
+                    ProductImage.objects.filter(product=product, pk__in=extra_remove_ids).delete()
+
+                # 2. Save newly uploaded photos (capped at 4 total)
+                current_total = (1 if product.image else 0) + product.extra_images.count()
+                room = max(0, 4 - current_total)
+                for f in request.FILES.getlist('photos')[:room]:
+                    if not product.image:
+                        product.image = f
+                        product.save(update_fields=['image'])
+                    else:
+                        ProductImage.objects.create(product=product, image=f)
+
+            if is_ajax:
+                return JsonResponse({'ok': True, 'product_id': product.pk})
             messages.success(request, f"'{product.name}' was successfully updated!")
             return redirect('vendor_dashboard')
+
+        if is_ajax:
+            return JsonResponse({'ok': False, 'errors': form.errors}, status=400)
     else:
-        # Pre-fill the form with the product's current data
         form = ProductForm(instance=product)
 
     return render(request, 'accounts/product_form.html', {
         'form': form,
-        'action': 'Edit'
+        'action': 'Edit',
     })
 
 @login_required
@@ -692,6 +739,16 @@ def community_feed_view(request):
             except ValueError:
                 errors.append('Invalid pinned coordinates.')
 
+        # Optional attached active product (vendors only)
+        raw_product = request.POST.get('product', '').strip()
+        attached_product = None
+        if profile.role == UserProfile.ROLE_VENDOR and raw_product.isdecimal():
+            attached_product = Product.objects.filter(
+                pk=int(raw_product),
+                vendor=profile,
+                is_active=True,
+            ).first()
+
         if errors:
             if is_ajax:
                 return JsonResponse({'ok': False, 'errors': errors}, status=400)
@@ -705,6 +762,7 @@ def community_feed_view(request):
                 post = CommunityPost.objects.create(
                     author=profile,
                     barangay=post_barangay,
+                    product=attached_product,
                     content=content,
                     category=category,
                     price=price,
@@ -738,7 +796,9 @@ def community_feed_view(request):
         user=profile,
     )
     posts = (
-    CommunityPost.objects.select_related('author', 'author__location', 'author__user', 'barangay')
+    CommunityPost.objects.select_related(
+        'author', 'author__location', 'author__user', 'barangay', 'product', 'product__vendor'
+    )
     .prefetch_related('images')
     .annotate(
         boost_count=Count('boosts', distinct=True),
@@ -813,6 +873,11 @@ def community_feed_view(request):
         'today_display': timezone.localdate().strftime('%b %d, %Y'),
         'form': form,
         'posts': posts,
+        'vendor_active_products': (
+            Product.objects.filter(vendor=profile, is_active=True)
+            if profile.role == UserProfile.ROLE_VENDOR
+            else []
+        ),
     })
 
 
@@ -952,7 +1017,9 @@ def community_post_update_view(request, pk):
 
         # Re-fetch annotated post so _post_card.html renders exact boost & unseen counts
         refreshed = (
-            CommunityPost.objects.select_related('author', 'author__location', 'author__user', 'barangay')
+            CommunityPost.objects.select_related(
+        'author', 'author__location', 'author__user', 'barangay', 'product', 'product__vendor'
+    )
             .prefetch_related('images')
             .annotate(
                 boost_count=Count('boosts', distinct=True),
@@ -1450,4 +1517,60 @@ def vendor_pin_location_view(request):
         'lat': float(approx_lat),
         'lng': float(approx_lng),
         'message': 'Approximate store area saved (exact address is never shown).',
+    })
+
+@login_required
+def product_detail_json_view(request, pk):
+    profile = _get_or_create_user_profile(request.user)
+    product = get_object_or_404(
+        Product.objects.select_related('vendor', 'vendor__location').prefetch_related('extra_images'),
+        pk=pk,
+    )
+    is_owner = product.vendor_id == profile.pk
+    if not is_owner and not product.is_effectively_active:
+        from django.http import Http404
+        raise Http404("Product not found")
+
+    photos = []
+    if product.image:
+        photos.append({'id': 'cover', 'url': product.image.url})
+    for img in product.extra_images.all():
+        photos.append({'id': img.pk, 'url': img.image.url})
+
+    cat_classes = {
+        'FOOD': 'kl-tag kl-tag--orange',
+        'PRODUCE': 'kl-tag kl-tag--yellow',
+        'GROCERY': 'kl-tag kl-tag--red',
+        'SERVICES': 'kl-tag',
+        'OTHER': 'kl-tag kl-tag--note',
+    }
+    user_liked = ProductLike.objects.filter(user=profile, product=product).exists()
+
+    return JsonResponse({
+        'id': product.pk,
+        'name': product.name,
+        'price': f'{product.price:.2f}',
+        'category_code': product.category,
+        'category_label': product.get_category_display(),
+        'category_class': cat_classes.get(product.category, 'kl-tag'),
+        'description': product.description or '',
+        'is_active': product.is_active,
+        'is_effectively_active': product.is_effectively_active,
+        'posted_ago': f'{timesince(product.created_at).split(",")[0]} ago',
+        'photos': photos,
+        'user_liked': user_liked,
+        'like_url': reverse('product_like_toggle', args=[product.pk]),
+        'is_owner': is_owner,
+        'edit_url': reverse('product_update', args=[product.pk]),
+        'delete_url': reverse('product_delete', args=[product.pk]),
+        'vendor': {
+            'id': product.vendor.pk,
+            'name': product.vendor.full_name,
+            'initial': (product.vendor.full_name[:1] or 'K').upper(),
+            'photo': product.vendor.profile_photo.url if product.vendor.profile_photo else '',
+            'barangay': product.vendor.location.barangay_name,
+            'city': product.vendor.location.city,
+            'location_url': reverse('vendors:location', args=[product.vendor.pk]),
+            'chat_url': f"{reverse('chat:thread', args=[product.vendor.pk])}?product={product.pk}",
+        },
     })

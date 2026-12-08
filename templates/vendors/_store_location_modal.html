@@ -1,12 +1,12 @@
 <!-- Stacked Modal 1: Store Location (You + Store only) -->
-<div class="modal fade kl-modal kl-sl-modal kl-modal--fullscreen-sm"
-     id="storeLocationModal"
-     tabindex="-1"
-     aria-labelledby="storeLocationTitle"
-     aria-hidden="true"
-     data-user-brgy-name="{{ profile.location.barangay_name }}"
-     data-user-brgy-lat="{{ profile.location.latitude|default:'' }}"
-     data-user-brgy-lng="{{ profile.location.longitude|default:'' }}">
+<div class="modal fade kl-modal kl-sl-modal"
+    id="storeLocationModal"
+    tabindex="-1"
+    aria-labelledby="storeLocationTitle"
+    aria-hidden="true"
+    data-user-brgy-name="{{ profile.location.barangay_name }}"
+    data-user-brgy-lat="{{ profile.location.latitude|default:'' }}"
+    data-user-brgy-lng="{{ profile.location.longitude|default:'' }}">
   <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable kl-sl-dialog">
     <div class="modal-content" style="position:relative">
       <button type="button" class="kl-modal-close" data-bs-dismiss="modal" aria-label="Close">
