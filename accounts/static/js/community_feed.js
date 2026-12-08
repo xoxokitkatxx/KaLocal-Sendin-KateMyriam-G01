@@ -45,7 +45,8 @@
       selectedFiles.length > 0 ||
       Boolean($latInput.val()) ||
       Boolean($('#kl-post-price').val()) ||
-      Boolean($('#kl-post-cat').val())
+      Boolean($('#kl-post-cat').val()) ||
+      Boolean($('#kl-post-product').val())
     );
   }
 

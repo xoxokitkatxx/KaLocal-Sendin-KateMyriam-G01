@@ -496,7 +496,7 @@
       .done(function (res) {
         $modal.attr('data-pinned-lat', res.lat).attr('data-pinned-lng', res.lng);
         setStatus(res.message || 'Approximate store area saved.', false);
-        $('#kl-sidebar-pin-btn').html('Store area pinned &#10003;');
+        $('#kl-sidebar-pin-btn').html('Pin Store Area &#10003;');
       })
       .fail(function (xhr) {
         const msg = (xhr.responseJSON && xhr.responseJSON.error) || 'Could not save store pin.';

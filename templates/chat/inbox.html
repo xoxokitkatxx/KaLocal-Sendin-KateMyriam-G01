@@ -1,5 +1,5 @@
 {% extends 'base_app.html' %}
-{% load kalocal_tags %}
+{% load static kalocal_tags %}
 {% block title %}Chatbox | KaLocal{% endblock %}
 {% block body_class %}kl-chat-page{% endblock %}
 {% block app_grid_class %}kl-app--chat{% endblock %}
@@ -10,29 +10,26 @@
         action="{% if active_partner %}{% url 'chat:thread' active_partner.pk %}{% else %}{% url 'chat:inbox' %}{% endif %}"
         style="display:flex;gap:10px;align-items:center;margin:0">
     <input type="search"
-           id="chat-user-search"
-           name="q"
-           value="{{ search_query }}"
-           class="kl-input"
-           style="flex:1"
-           placeholder="Search user by name or @username"
-           aria-label="Search user by name or @username"
-           autocomplete="off">
+          id="chat-user-search"
+          name="q"
+          value="{{ search_query }}"
+          class="kl-input"
+          style="flex:1"
+          placeholder="Search user by name or @username"
+          aria-label="Search user by name or @username"
+          autocomplete="off">
     <button type="submit" class="kl-btn kl-btn--blue kl-btn--sm">Search</button>
     {% if search_query %}
       <a href="{% if active_partner %}{% url 'chat:thread' active_partner.pk %}{% else %}{% url 'chat:inbox' %}{% endif %}"
-         class="kl-btn kl-btn--sm">Clear</a>
+        class="kl-btn kl-btn--sm">Clear</a>
     {% endif %}
-    <button type="button" id="kl-chat-list-toggle" class="kl-btn kl-btn--sm kl-chat-toggle">
-      Chats
-    </button>
   </form>
 
   <div id="kl-user-results" class="kl-chat-results"{% if not search_query %} hidden{% endif %}>
     {% for contact in search_results %}
       <a href="{% url 'chat:thread' contact.pk %}"
-         class="kl-chat-result-item"
-         data-search="{{ contact.full_name|lower }} {{ contact.user.username|lower }} {{ contact.location.barangay_name|lower }}">
+        class="kl-chat-result-item"
+        data-search="{{ contact.full_name|lower }} {{ contact.user.username|lower }} {{ contact.location.barangay_name|lower }}">
         <span class="kl-avatar"
               style="width:32px;height:32px;font-size:13px;background:{% if contact.role == 'VENDOR' %}var(--blue){% else %}var(--red){% endif %}"
               aria-hidden="true">
@@ -53,18 +50,18 @@
       </a>
     {% endfor %}
     <div id="kl-user-results-empty"
-         style="padding:12px 14px;font-size:13px;opacity:.75;text-align:center"{% if search_results %} hidden{% endif %}>
+        style="padding:12px 14px;font-size:13px;opacity:.75;text-align:center"{% if search_results %} hidden{% endif %}>
       No matching users found.
     </div>
   </div>
 </div>
 
-<section class="kl-card kl-chat-shell">
+<section class="kl-card kl-chat-shell{% if active_partner %} has-active-thread{% endif %}">
   <!-- Left column: Conversations list (scrolls independently) -->
   <div id="kl-chat-list" class="kl-chat-list{% if active_partner %} is-collapsed{% endif %}">
     {% for c in conversations %}
       <a href="{% url 'chat:thread' c.partner.pk %}"
-         class="kl-chat-item{% if active_partner and c.partner.pk == active_partner.pk %} is-active{% endif %}">
+        class="kl-chat-item{% if active_partner and c.partner.pk == active_partner.pk %} is-active{% endif %}">
         <span class="kl-avatar"
               style="background:{% if c.partner.role == 'VENDOR' %}var(--blue){% else %}var(--red){% endif %}"
               aria-hidden="true">
@@ -93,39 +90,84 @@
       </div>
     {% endfor %}
   </div>
-
   <!-- Right column: Active message thread -->
   <div class="kl-chat-pane">
     {% if active_partner %}
-      <div style="padding:14px 20px;border-bottom:1px solid var(--line);flex:none">
-        <div style="font-weight:800;font-size:17px">{{ active_partner.full_name }}</div>
-        <div style="font-size:13px;opacity:.75">
-          {% if active_partner.role == 'VENDOR' %}Vendor{% else %}Consumer{% endif %}
-          &middot; {{ active_partner.location.barangay_name }}
+      <!-- Single clean header (duplicate removed!) -->
+      <div class="kl-chat-head" style="display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid var(--line);flex:none">
+        <a href="{% url 'chat:inbox' %}?list=1" id="kl-chat-back-btn" class="kl-btn kl-btn--icon kl-chat-back" aria-label="Back to conversations">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+        </a>
+        <span class="kl-avatar"
+              style="width:38px;height:38px;font-size:15px;background:{% if active_partner.role == 'VENDOR' %}var(--blue){% else %}var(--red){% endif %}"
+              aria-hidden="true">
+          {% if active_partner.profile_photo %}
+            <img src="{{ active_partner.profile_photo.url }}" alt="">
+          {% else %}
+            {{ active_partner.full_name|initial }}
+          {% endif %}
+        </span>
+        <div style="min-width:0">
+          <div style="font-weight:800;font-size:17px">{{ active_partner.full_name }}</div>
+          <div class="kl-muted" style="font-size:13px">
+            {% if active_partner.role == 'VENDOR' %}Vendor{% else %}Consumer{% endif %}
+            &middot; {{ active_partner.location.barangay_name }}
+          </div>
         </div>
       </div>
 
       <div id="kl-chat-scroll" class="kl-chat-scroll">
         {% for msg in thread %}
           <div style="display:flex;flex-direction:column;align-items:{% if msg.sender_id == profile.pk %}flex-end{% else %}flex-start{% endif %}">
-            <div class="kl-bubble{% if msg.sender_id == profile.pk %} kl-bubble--me{% endif %}">{{ msg.body }}</div>
-            <span style="font-size:11px;opacity:.65;margin-top:3px;padding:0 6px">
+            <div class="kl-bubble {% if msg.sender.role == 'VENDOR' %}kl-bubble--vendor{% else %}kl-bubble--consumer{% endif %}{% if msg.sender_id == profile.pk %} kl-bubble--me{% endif %}">{% if msg.product %}<div class="kl-bubble-product">{% if msg.product.image %}<img src="{{ msg.product.image.url }}" alt="{{ msg.product.name }}" loading="lazy">{% else %}<span class="kl-bubble-product-ph">No Img</span>{% endif %}<div class="kl-bubble-product-info"><div class="kl-bubble-product-name">{{ msg.product.name }}</div><div class="kl-bubble-product-price">&#8369;{{ msg.product.price|floatformat:2 }}</div>{% if profile.role == 'VENDOR' and msg.product.vendor_id == profile.pk %}<button type="button" class="kl-bubble-product-link" data-product-detail-url="{% url 'product_detail_json' msg.product.pk %}">View Product &rarr;</button>{% endif %}</div></div>{% endif %}<span class="kl-bubble-text">{{ msg.body }}</span></div>
+            <span class="kl-muted" style="font-size:11px;margin-top:3px;padding:0 6px;font-weight:700">
               {{ msg.sent_at|date:"M d, g:i A" }}
             </span>
           </div>
         {% empty %}
-          <div style="margin:auto;text-align:center;opacity:.7;padding:24px">
+          <div class="kl-muted" style="margin:auto;text-align:center;padding:24px">
             <p style="margin:0;font-weight:700">No messages with {{ active_partner.full_name }} yet.</p>
             <p style="margin:4px 0 0;font-size:14px">Say hello below to start the conversation!</p>
           </div>
         {% endfor %}
       </div>
 
-      <form method="post"
+      <form id="kl-chat-form"
+            method="post"
             action="{% url 'chat:thread' active_partner.pk %}"
             style="padding:14px 20px;border-top:1px solid var(--line);flex:none"
             novalidate>
         {% csrf_token %}
+
+        {% if attached_product %}
+          <div id="kl-chat-attach" class="kl-chat-attach">
+            <input type="hidden" id="kl-attach-product-id" name="product_id" value="{{ attached_product.pk }}">
+            {% if attached_product.image %}
+              <img src="{{ attached_product.image.url }}" alt="{{ attached_product.name }}" class="kl-chat-attach-img">
+            {% else %}
+              <div class="kl-thumb-sm">No Image</div>
+            {% endif %}
+            <div style="min-width:0;flex:1">
+              <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.04em" class="kl-muted">
+                Asking about this product
+              </div>
+              <div style="font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+                {{ attached_product.name }}
+              </div>
+              <div style="font:400 18px/1.1 Lobster,cursive;color:var(--red)">
+                &#8369;{{ attached_product.price|floatformat:2 }}
+              </div>
+            </div>
+            <button type="button"
+                    id="kl-remove-attach-btn"
+                    class="kl-btn kl-btn--icon"
+                    aria-label="Remove product attachment"
+                    title="Remove product">
+              &times;
+            </button>
+          </div>
+        {% endif %}
+
         <div style="display:flex;gap:10px;align-items:center">
           <label for="{{ form.body.id_for_label }}" style="position:absolute;width:1px;height:1px;overflow:hidden">
             Type a message
@@ -134,10 +176,11 @@
           <button type="submit" class="kl-btn kl-btn--red kl-btn--sm">Send</button>
         </div>
         {% if form.body.errors %}
-          <div style="color:#B01C26;font-size:13px;font-weight:800;margin-top:6px">
+          <div style="color:var(--danger-text,#B01C26);font-size:13px;font-weight:800;margin-top:6px">
             {{ form.body.errors.0 }}
           </div>
         {% endif %}
+        <div id="kl-chat-send-error" style="color:var(--danger-text,#B01C26);font-size:13px;font-weight:800;margin-top:6px" hidden></div>
       </form>
     {% else %}
       <div style="margin:auto;text-align:center;padding:36px">
@@ -149,4 +192,11 @@
     {% endif %}
   </div>
 </section>
+
+{% include 'includes/_product_detail_modal.html' %}
+{% include 'includes/_product_form_modal.html' %}
+{% endblock %}
+
+{% block extra_js %}
+  <script src="{% static 'js/product_modals.js' %}"></script>
 {% endblock %}

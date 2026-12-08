@@ -1,5 +1,5 @@
 {% load kalocal_tags %}
-<article class="kl-card kl-product" data-product-id="{{ product.pk }}" data-vendor-id="{{ product.vendor.pk }}">
+<article class="kl-card kl-product" data-product-id="{{ product.pk }}" data-vendor-id="{{ product.vendor.pk }}"{% if not is_sample %} data-product-detail-url="{% url 'product_detail_json' product.pk %}" style="cursor:pointer"{% endif %}>
   {% if not is_sample %}
     <button type="button"
             class="kl-fav-btn{% if product.user_liked %} is-liked{% endif %}"
@@ -15,7 +15,7 @@
 
   {% if product.image %}
     <img src="{{ product.image.url }}" alt="{{ product.name }}"
-         style="width:100%;height:150px;object-fit:cover;display:block;border-bottom:1px solid var(--line)">
+         class="kl-product-img" loading="lazy" width="400" height="300">
   {% else %}
     <div class="kl-ph">No Image Available</div>
   {% endif %}
@@ -45,7 +45,7 @@
       </p>
     {% endif %}
         {% if not is_sample and product.vendor.pk != profile.pk %}
-      <a href="{% url 'chat:thread' product.vendor.pk %}" class="kl-btn kl-btn--block kl-btn--sm">Message Vendor</a>
+      <a href="{% url 'chat:thread' product.vendor.pk %}?product={{ product.pk }}" class="kl-btn kl-btn--block kl-btn--sm">Message Vendor</a>
     {% elif is_sample %}
       <a href="{% url 'chat:inbox' %}" class="kl-btn kl-btn--block kl-btn--sm">Message Vendor</a>
     {% endif %}

@@ -1,77 +1,447 @@
-{% extends 'base_public.html' %}
-{% load static %}
-{% block title %}Login | KaLocal{% endblock %}
-
-{% block extra_css %}
+{% load static kalocal_tags %}
+<!DOCTYPE html>
+<html lang="en"{% if kl_theme == 'dark' or kl_theme == 'light' %} data-theme="{{ kl_theme }}"{% endif %}>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="{% if kl_theme == 'dark' %}#0d1020{% else %}#fbf6ea{% endif %}">
+  <title>KaLocal — Cebu City's Barangay Marketplace</title>
+  <meta name="description" content="Discover fresh goods and trusted sari-sari stores in your own Cebu City barangay. Message local vendors directly and support your neighborhood on KaLocal.">
+  <meta property="og:title" content="KaLocal — Support your barangay. Shop local.">
+  <meta property="og:description" content="Cebu City's hyperlocal neighborhood marketplace connecting residents and local barangay vendors.">
+  <meta property="og:type" content="website">
+  <script>
+    (function(){
+      try{
+        var t=localStorage.getItem('kl_theme');
+        if(t==='dark'||t==='light'){
+          document.documentElement.setAttribute('data-theme',t);
+          var m=document.querySelector('meta[name="theme-color"]');
+          if(m) m.content=(t==='dark')?'#0d1020':'#fbf6ea';
+        } else if(window.matchMedia('(prefers-color-scheme: dark)').matches){
+          var m2=document.querySelector('meta[name="theme-color"]');
+          if(m2) m2.content='#0d1020';
+        }
+      }catch(e){}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lobster&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
         rel="stylesheet"
         integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
         crossorigin="anonymous">
-{% endblock %}
+  <link rel="stylesheet" href="{% static 'css/landing.css' %}">
+  <link rel="icon" type="image/png" href="{% static 'images/kalocal-logo.png' %}">
+</head>
+<body id="top">
+  <a href="#main-content" class="lp-skip">Skip to content</a>
 
-{% block content %}
-<div class="kl-container" style="padding:48px 24px">
-  {% include 'includes/_flash.html' %}
+  <!-- Passive animated banig stripe -->
+  <div class="lp-strip" aria-hidden="true"></div>
 
-  <div class="kl-grid-2" style="grid-template-columns:1.1fr 1fr;align-items:stretch">
-    <section style="background:var(--blue);border-radius:20px;box-shadow:var(--shadow);padding:44px;color:#fff;display:flex;flex-direction:column;justify-content:center;gap:16px">
-      <svg width="120" height="120" viewBox="0 0 40 40" aria-hidden="true">
-        <path d="M20 2v6M20 32v6M2 20h6M32 20h6M7 7l4 4M29 29l4 4M33 7l-4 4M11 29l-4 4" stroke="#F28C0F" stroke-width="3" stroke-linecap="round"/>
-        <circle cx="20" cy="20" r="8" fill="#F9C80E" stroke="#0B2A6F" stroke-width="2"/>
-      </svg>
-      <h1 style="color:var(--yellow);font-size:56px;line-height:1.05">Maayong Adlaw!</h1>
-      <p style="font-size:19px;margin:0;line-height:1.5">
-        Discover fresh goods and trusted sari-sari stores right in your own barangay in Cebu City.
-      </p>
-    </section>
+  <!-- Sticky glass header -->
+  <header class="lp-header">
+    <div class="lp-wrap lp-header-in">
+      <a href="#top" class="lp-logo" aria-label="KaLocal Home">
+        <img src="{% static 'images/kalocal-logo.png' %}" alt="KaLocal" width="112" height="46">
+      </a>
 
-    <section class="kl-card" style="display:flex;flex-direction:column;justify-content:center">
-      <h2 style="font-size:40px;margin-bottom:8px">Welcome Back</h2>
+      <nav class="lp-nav" aria-label="Landing page sections">
+        <a href="#how">How it works</a>
+        <a href="#categories">Categories</a>
+        <a href="#vendors">Vendors</a>
+        <a href="#faq">FAQ</a>
+      </nav>
 
-      <form method="post" novalidate>
-        {% csrf_token %}
+      <div class="lp-actions">
+        <button type="button" class="lp-btn lp-btn--icon kl-theme-btn" aria-label="Toggle dark mode" aria-pressed="false">
+          <svg class="kl-ico-moon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <svg class="kl-ico-sun" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        </button>
+        <a href="#login" class="lp-btn lp-login-nav-btn" data-lp-focus-login>Log in</a>
+        <a href="{% url 'register' %}" class="lp-btn lp-btn--yellow">Sign up</a>
+        <button type="button" id="lp-menu-btn" class="lp-btn lp-btn--icon lp-menu-btn" aria-label="Open menu" aria-expanded="false" aria-controls="lp-mobile-drawer">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
 
-        <label for="id_username">Username</label>
-        <input type="text" name="username" id="id_username" class="kl-input"
-               placeholder="Your username" value="{{ form.username.value|default:'' }}" required autofocus>
-        {% if form.username.errors %}
-          <div style="color:#B01C26;font-size:13px;font-weight:800;margin-top:4px">{{ form.username.errors.0 }}</div>
-        {% endif %}
+    <nav id="lp-mobile-drawer" class="lp-mobile-drawer" aria-label="Mobile menu" hidden>
+      <a href="#how">How it works</a>
+      <a href="#categories">Categories</a>
+      <a href="#vendors">Vendors</a>
+      <a href="#faq">FAQ</a>
+      <a href="#login" data-lp-focus-login>Log in</a>
+    </nav>
+  </header>
 
-        <label for="id_password">Password</label>
-        <input type="password" name="password" id="id_password" class="kl-input"
-               placeholder="Your password" required>
-        {% if form.password.errors %}
-          <div style="color:#B01C26;font-size:13px;font-weight:800;margin-top:4px">{{ form.password.errors.0 }}</div>
-        {% endif %}
+  <main id="main-content" class="lp-wrap">
+    <!-- Django flash messages banner (e.g., "You have been logged out.") -->
+    {% if messages %}
+      {% for message in messages %}
+        <div class="glass lp-notice{% if message.tags == 'error' %} lp-notice--error{% endif %}" role="status" aria-live="polite">
+          {{ message }}
+        </div>
+      {% endfor %}
+    {% endif %}
 
-        <div style="display:flex;justify-content:flex-end;margin-top:8px">
-          <button type="button" id="kl-open-forgot-btn" class="kl-forgot-btn">
-            Forgot password?
-          </button>
+    <!-- HERO -->
+    <section class="lp-hero" aria-labelledby="hero-heading">
+      <div>
+        <div class="glass lp-eyebrow">
+          <strong>Maayong Adlaw!</strong>
         </div>
 
-        <div style="margin-top:22px">
-          <button type="submit" class="kl-btn kl-btn--red kl-btn--block">Log In</button>
-        </div>
+        <h1 id="hero-heading" class="lp-h1">
+          Support your barangay.<br>Shop local sa imong Ka Local.
+        </h1>
 
-        <p style="text-align:center;margin:18px 0 0;font-weight:700">
-          New to KaLocal? <a href="{% url 'register' %}" class="kl-link">Create an account</a>
+        <p class="lp-lead">
+          Discover fresh goods and trusted sari-sari stores in your own neighborhood. Message vendors directly and keep your community thriving.
         </p>
-      </form>
+
+        <div class="lp-hero-cta">
+          <a href="{% url 'register' %}" class="lp-btn lp-btn--red lp-btn--lg">Create free account</a>
+          <a href="#how" class="lp-btn lp-btn--lg">See how it works</a>
+        </div>
+
+        <ul class="lp-trust">
+          <li>
+            <span class="lp-check" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+            Free for shoppers and vendors
+          </li>
+          <li>
+            <span class="lp-check" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+            Message sellers directly
+          </li>
+          <li>
+            <span class="lp-check" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+            Approximate locations, never tracked
+          </li>
+        </ul>
+      </div>
+
+      <!-- Right column: Static Filipino sun emblem + Glass Login Card -->
+      <div class="lp-hero-right" id="login">
+        <svg class="lp-sun" viewBox="0 0 200 200" aria-hidden="true">
+          <g stroke="#F28C0F" stroke-width="8" stroke-linecap="round">
+            <line x1="100" y1="10" x2="100" y2="38"/><line x1="100" y1="162" x2="100" y2="190"/>
+            <line x1="10" y1="100" x2="38" y2="100"/><line x1="162" y1="100" x2="190" y2="100"/>
+            <line x1="36" y1="36" x2="56" y2="56"/><line x1="144" y1="144" x2="164" y2="164"/>
+            <line x1="164" y1="36" x2="144" y2="56"/><line x1="56" y1="144" x2="36" y2="164"/>
+          </g>
+          <circle cx="100" cy="100" r="44" fill="#F9C80E" stroke="#0B2A6F" stroke-width="6"/>
+        </svg>
+
+        <div class="glass lp-login-card">
+          <h2 class="lp-login-title">Welcome Back</h2>
+          <p class="lp-login-sub">Log in to your KaLocal account.</p>
+
+          {% if form.non_field_errors %}
+            <div class="lp-err" role="alert" aria-live="polite" style="margin-bottom:12px">
+              {% for err in form.non_field_errors %}<div>{{ err }}</div>{% endfor %}
+            </div>
+          {% endif %}
+
+          <form method="post" action="{% url 'login' %}" novalidate>
+            {% csrf_token %}
+            {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+
+            <div class="lp-field">
+              <label for="id_username">Username</label>
+              <input type="text" name="username" id="id_username"
+                     class="lp-input{% if form.username.errors %} is-invalid{% endif %}"
+                     placeholder="Your username" value="{{ form.username.value|default:'' }}"
+                     autocomplete="username" required>
+              <div class="lp-err" aria-live="polite">{% if form.username.errors %}{{ form.username.errors.0 }}{% endif %}</div>
+            </div>
+
+            <div class="lp-field">
+              <label for="id_password">Password</label>
+              <div class="lp-pw-wrap">
+                <input type="password" name="password" id="id_password"
+                       class="lp-input{% if form.password.errors %} is-invalid{% endif %}"
+                       placeholder="Your password" autocomplete="current-password" required>
+                <button type="button" id="lp-pw-toggle" class="lp-pw-toggle" aria-pressed="false" aria-label="Show password">Show</button>
+              </div>
+              <div class="lp-err" aria-live="polite">{% if form.password.errors %}{{ form.password.errors.0 }}{% endif %}</div>
+            </div>
+
+            <div class="lp-forgot-row">
+              <button type="button" id="kl-open-forgot-btn" class="lp-forgot-btn">Forgot password?</button>
+            </div>
+
+            <button type="submit" class="lp-btn lp-btn--red lp-btn--block lp-btn--lg">Log in</button>
+          </form>
+
+          <p class="lp-signup-line">
+            New to KaLocal? <a href="{% url 'register' %}">Create an account</a>
+          </p>
+        </div>
+      </div>
     </section>
-  </div>
-</div>
 
-{% include 'accounts/_forgot_password_modal.html' %}
-{% endblock %}
+    <!-- HOW IT WORKS -->
+    <section id="how" class="lp-sec" aria-labelledby="how-heading">
+      <div class="lp-sec-head">
+        <div class="lp-sec-kicker">How it works</div>
+        <h2 id="how-heading" class="lp-sec-h2">Simple for everyone</h2>
+        <p class="lp-sec-sub">Whether you are shopping or selling, getting started takes minutes.</p>
+      </div>
 
-{% block extra_js %}
+      <div class="lp-how-grid">
+        <div class="glass lp-how-card">
+          <h3>For shoppers</h3>
+          <ol class="lp-steps">
+            <li>
+              <span class="lp-step-num" aria-hidden="true">1</span>
+              <div>
+                <strong>Choose your barangay</strong>
+                <p>Tell us where you are. We use an approximate position and never track you.</p>
+              </div>
+            </li>
+            <li>
+              <span class="lp-step-num" aria-hidden="true">2</span>
+              <div>
+                <strong>Browse and save favorites</strong>
+                <p>Filter by category and distance, and heart the products you like.</p>
+              </div>
+            </li>
+            <li>
+              <span class="lp-step-num" aria-hidden="true">3</span>
+              <div>
+                <strong>Message vendors directly</strong>
+                <p>Chat with the seller and share the product you are asking about.</p>
+              </div>
+            </li>
+          </ol>
+        </div>
+
+        <div class="glass lp-how-card">
+          <h3>For vendors</h3>
+          <ol class="lp-steps">
+            <li>
+              <span class="lp-step-num" aria-hidden="true">1</span>
+              <div>
+                <strong>Create your store</strong>
+                <p>Register as a Local Vendor and complete your store profile.</p>
+              </div>
+            </li>
+            <li>
+              <span class="lp-step-num" aria-hidden="true">2</span>
+              <div>
+                <strong>List your products</strong>
+                <p>Add photos, prices and categories, and pin an approximate store area.</p>
+              </div>
+            </li>
+            <li>
+              <span class="lp-step-num" aria-hidden="true">3</span>
+              <div>
+                <strong>Grow with your community</strong>
+                <p>Neighbors like and boost your posts to raise your ranking.</p>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- CATEGORIES -->
+    <section id="categories" class="lp-sec" aria-labelledby="cat-heading">
+      <div class="lp-sec-head">
+        <div class="lp-sec-kicker">Categories</div>
+        <h2 id="cat-heading" class="lp-sec-h2">Find what you need nearby</h2>
+        <p class="lp-sec-sub">Log in to browse listings from vendors in your barangay.</p>
+      </div>
+
+      <div class="lp-cat-grid">
+        {% for cat in landing.category_tiles %}
+          <a href="{% url 'login' %}?next={% url 'dashboard' %}%3Fcategory%3D{{ cat.code }}#login" class="glass lp-cat-tile">
+            <span class="lp-cat-ico" aria-hidden="true">
+              {% if cat.icon == 'food' %}
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11h18"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M8 7c0-1.5 1-2 1-3"/><path d="M12 7c0-1.5 1-2 1-3"/><path d="M16 7c0-1.5 1-2 1-3"/></svg>
+              {% elif cat.icon == 'produce' %}
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+              {% elif cat.icon == 'grocery' %}
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+              {% else %}
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+              {% endif %}
+            </span>
+            <div>
+              <div class="lp-cat-name">{{ cat.name }}</div>
+              <div class="lp-cat-cnt">{{ cat.count }} listing{{ cat.count|pluralize }}</div>
+            </div>
+          </a>
+        {% endfor %}
+      </div>
+    </section>
+
+    <!-- TOP VENDORS THIS WEEK -->
+    {% if landing.top_vendors %}
+    <section id="vendors" class="lp-sec" aria-labelledby="vendors-heading">
+      <div class="lp-sec-head">
+        <div class="lp-sec-kicker">Community favorites</div>
+        <h2 id="vendors-heading" class="lp-sec-h2">Top vendors this week</h2>
+        <p class="lp-sec-sub">Ranked by active listings and likes from neighbors.</p>
+      </div>
+
+      <div class="lp-vendor-grid">
+        {% for v in landing.top_vendors %}
+          <article class="glass lp-vcard">
+            <div class="lp-vcover lp-vcover--{{ forloop.counter0 }}">
+              <span class="lp-vrank">#{{ forloop.counter }}</span>
+              {% if v.profile_photo %}
+                <img src="{{ v.profile_photo.url }}" alt="{{ v.full_name }}" loading="lazy">
+              {% else %}
+                <span aria-hidden="true">{{ v.full_name|initial }}</span>
+              {% endif %}
+            </div>
+            <div class="lp-vname">{{ v.full_name }}</div>
+            <span class="lp-vtag">{{ v.primary_category|category_label }}</span>
+            <div class="lp-vtiles">
+              <div class="lp-vtile">
+                <strong>{{ v.total_likes|format_count }}</strong>
+                <span>Likes</span>
+              </div>
+              <div class="lp-vtile">
+                <strong>{{ v.active_count|format_count }}</strong>
+                <span>Listings</span>
+              </div>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+
+    <!-- WHY KALOCAL -->
+    <section class="lp-sec" aria-labelledby="why-heading">
+      <div class="lp-sec-head">
+        <div class="lp-sec-kicker">Why KaLocal</div>
+        <h2 id="why-heading" class="lp-sec-h2">Built for your barangay</h2>
+      </div>
+
+      <div class="lp-why-grid">
+        <article class="glass lp-why-card">
+          <span class="lp-why-ico lp-why-ico--1" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span>
+          <h3>Hyperlocal</h3>
+          <p>Find sellers within walking distance of your door.</p>
+        </article>
+        <article class="glass lp-why-card">
+          <span class="lp-why-ico lp-why-ico--2" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.6 8.6 0 0 1-3.8-.9L3 21l1.9-5.2A8.5 8.5 0 1 1 21 11.5z"/></svg></span>
+          <h3>Direct messaging</h3>
+          <p>Talk to vendors and share products in one tap.</p>
+        </article>
+        <article class="glass lp-why-card">
+          <span class="lp-why-ico lp-why-ico--3" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3 4 12h5v8h6v-8h5z"/></svg></span>
+          <h3>Community boosts</h3>
+          <p>Neighbors lift helpful posts and trusted vendors.</p>
+        </article>
+        <article class="glass lp-why-card">
+          <span class="lp-why-ico lp-why-ico--4" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
+          <h3>Privacy first</h3>
+          <p>Approximate locations only. Never tracked.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" class="lp-sec" aria-labelledby="faq-heading">
+      <div class="lp-sec-head">
+        <div class="lp-sec-kicker">FAQ</div>
+        <h2 id="faq-heading" class="lp-sec-h2">Good to know</h2>
+      </div>
+
+      <div class="lp-faq">
+        <details class="glass">
+          <summary>Is KaLocal free?</summary>
+          <p class="lp-faq-ans">Yes. KaLocal is completely free to join for both Cebu City shoppers and local barangay vendors.</p>
+        </details>
+        <details class="glass">
+          <summary>Can I be both a shopper and a vendor?</summary>
+          <p class="lp-faq-ans">Your role (Local Vendor or Consumer) is chosen when you register and stays permanent, so pick the one that fits you best.</p>
+        </details>
+        <details class="glass">
+          <summary>Do you track my location?</summary>
+          <p class="lp-faq-ans">No. Distance uses an approximate position, used once and never tracked. Vendors share only an approximate store area (about 110 m), never an exact address.</p>
+        </details>
+        <details class="glass">
+          <summary>How are Top Vendors ranked?</summary>
+          <p class="lp-faq-ans">By their number of active listings and the likes their products receive. Inactive stores are not shown.</p>
+        </details>
+      </div>
+    </section>
+
+    <!-- CTA BAND -->
+    <section class="glass lp-cta" aria-labelledby="cta-heading">
+      <h2 id="cta-heading" class="lp-sec-h2">Ready to meet your neighbors?</h2>
+      <p class="lp-sec-sub">Join your barangay marketplace today. It takes less than a minute.</p>
+      <div class="lp-cta-actions">
+        <a href="{% url 'register' %}" class="lp-btn lp-btn--red lp-btn--lg">Create free account</a>
+        <a href="#login" class="lp-btn lp-btn--lg" data-lp-focus-login>Log in</a>
+      </div>
+    </section>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="lp-footer">
+    <div class="lp-wrap">
+      <div class="lp-footer-grid">
+        <div>
+          <a href="#top" class="lp-logo" aria-label="KaLocal Top">
+            <img src="{% static 'images/kalocal-logo.png' %}" alt="KaLocal" width="112" height="46" loading="lazy">
+          </a>
+          <p style="margin:12px 0 0;font-size:14px;color:var(--muted);max-width:280px">
+            A neighborhood marketplace that connects Cebu City residents with local vendors.
+          </p>
+        </div>
+        <div>
+          <h4>Explore</h4>
+          <ul>
+            <li><a href="#how">How it works</a></li>
+            <li><a href="#categories">Categories</a></li>
+            <li><a href="#vendors">Top vendors</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>Support</h4>
+          <ul>
+            <li><a href="#faq">FAQ</a></li>
+            <li><a href="#login" data-lp-focus-login>Contact us</a></li>
+            <li><a href="#faq">Help center</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>Legal</h4>
+          <ul>
+            <li><a href="#faq">Terms of use</a></li>
+            <li><a href="#faq">Privacy policy</a></li>
+            <li><a href="#faq">Community guidelines</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="lp-footer-bot">
+        <span>&copy; {{ current_year }} KaLocal. All rights reserved.</span>
+        <span>Made for Cebu City barangays</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Existing Forgot Password Modal (wired to /accounts/forgot-password/) -->
+  {% include 'accounts/_forgot_password_modal.html' %}
+
   <script src="https://code.jquery.com/jquery-3.7.1.min.js"
           integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo="
           crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
           integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
           crossorigin="anonymous"></script>
+  <script src="{% static 'js/theme_and_responsive.js' %}"></script>
+  <script src="{% static 'js/landing.js' %}"></script>
   <script src="{% static 'js/forgot_password.js' %}"></script>
-{% endblock %}
+</body>
+</html>

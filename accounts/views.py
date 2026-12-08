@@ -6,7 +6,8 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.utils import timezone
-from .models import UserProfile, Location, Product, CommunityPost, Message, ProductLike
+from django.utils.timesince import timesince
+from .models import UserProfile, Location, Product, ProductImage, CommunityPost, Message, ProductLike
 from .forms import (KaLocalRegistrationForm, UserProfileUpdateForm, ProductForm, CommunityPostForm, MessageForm, )
 from django.db import transaction
 from django.db.models import Q, Count
@@ -41,7 +42,7 @@ from django.template.loader import render_to_string
 from io import BytesIO
 from django.core.files.base import ContentFile
 from PIL import Image, ImageOps
-
+from django.utils.http import url_has_allowed_host_and_scheme
 import logging
 import re
 from django.contrib.auth.models import User
@@ -51,6 +52,7 @@ from django.core.cache import cache
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.mail import send_mail
 from django.core.validators import validate_email
+
 
 logger = logging.getLogger(__name__)
 
@@ -201,7 +203,74 @@ def register_view(request):
     else:
         form = KaLocalRegistrationForm()
 
-    return render(request, 'accounts/register.html', {'form': form})
+    return render(request, 'accounts/register.html', {
+    'form': form,
+    'barangays': Location.objects.all(),
+})
+
+def _get_landing_context():
+    """Return cached (10 min) public stats, category counts, and top 3 active vendors."""
+    cached = cache.get('kl_landing_public_data')
+    if cached is not None:
+        return cached
+
+    active_vendors_qs = UserProfile.objects.filter(
+        role=UserProfile.ROLE_VENDOR,
+        is_active_member=True,
+    )
+    vendor_count = active_vendors_qs.count()
+    barangay_count = (
+        active_vendors_qs.filter(location__isnull=False)
+        .values('location_id')
+        .distinct()
+        .count()
+    )
+    visible_products = Product.objects.visible()
+    listing_count = visible_products.count()
+
+    # Real active listing count per category
+    raw_cat_counts = {
+        row['category']: row['total']
+        for row in visible_products.values('category').annotate(total=Count('product_id'))
+    }
+    category_tiles = [
+        {
+            'code': 'FOOD',
+            'name': 'Cooked Food & Delicacies',
+            'count': raw_cat_counts.get('FOOD', 0),
+            'icon': 'food',
+        },
+        {
+            'code': 'PRODUCE',
+            'name': 'Fresh Produce',
+            'count': raw_cat_counts.get('PRODUCE', 0),
+            'icon': 'produce',
+        },
+        {
+            'code': 'GROCERY',
+            'name': 'Sari-Sari & Groceries',
+            'count': raw_cat_counts.get('GROCERY', 0),
+            'icon': 'grocery',
+        },
+        {
+            'code': 'SERVICES',
+            'name': 'Home Services',
+            'count': raw_cat_counts.get('SERVICES', 0),
+            'icon': 'services',
+        },
+    ]
+
+    top_vendors = list(get_top_vendors_all(limit=3))
+
+    data = {
+        'vendor_count_display': f'{vendor_count:,}+',
+        'barangay_count_display': f'{barangay_count:,}+',
+        'listing_count_display': f'{listing_count:,}+',
+        'category_tiles': category_tiles,
+        'top_vendors': top_vendors,
+    }
+    cache.set('kl_landing_public_data', data, 600)  # 10 minutes
+    return data
 
 
 def login_view(request):
@@ -209,6 +278,8 @@ def login_view(request):
         if request.user.is_superuser:
             return redirect('admin:index')
         return redirect('dashboard')
+
+    next_url = request.POST.get('next') or request.GET.get('next', '')
 
     if request.method == 'POST':
         form = AuthenticationForm(request, data=request.POST)
@@ -218,6 +289,12 @@ def login_view(request):
             messages.success(request, f"Welcome back, {user.username}!")
             if user.is_superuser:
                 return redirect('admin:index')
+            if next_url and url_has_allowed_host_and_scheme(
+                next_url,
+                allowed_hosts={request.get_host()},
+                require_https=request.is_secure(),
+            ):
+                return redirect(next_url)
             return redirect('dashboard')
         else:
             messages.error(request, "Invalid username or password.")
@@ -225,9 +302,14 @@ def login_view(request):
         form = AuthenticationForm()
 
     for field in form.fields.values():
-        field.widget.attrs['class'] = 'kl-input'
+        field.widget.attrs['class'] = 'lp-input'
 
-    return render(request, 'accounts/login.html', {'form': form})
+    return render(request, 'accounts/login.html', {
+        'form': form,
+        'next': next_url,
+        'landing': _get_landing_context(),
+        'current_year': timezone.now().year,
+    })
 
 def _invalidate_user_sessions(user):
     """Sign out all active sessions belonging to `user` after a password reset."""
@@ -377,6 +459,7 @@ def profile_view(request):
     return render(request, 'accounts/profile.html', {
         'profile': profile,
         'form': form,
+        'barangays': Location.objects.all(),
     })
 
 ALLOWED_AVATAR_TYPES = {'image/jpeg', 'image/png', 'image/webp'}
@@ -443,56 +526,101 @@ def delete_account_view(request):
 @login_required
 def product_create_view(request):
     profile = _get_or_create_user_profile(request.user)
-    
+    is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+
     # Security: Restrict to VENDOR role only
     if profile.role != UserProfile.ROLE_VENDOR:
+        if is_ajax:
+            return JsonResponse({'ok': False, 'errors': {'__all__': ['Only vendors can manage products.']}}, status=403)
         messages.error(request, "Access denied. Only vendors can manage products.")
         return redirect('dashboard')
 
     if request.method == 'POST':
-        # request.FILES is required for image uploads
         form = ProductForm(request.POST, request.FILES)
         if form.is_valid():
             with transaction.atomic():
                 product = form.save(commit=False)
-                product.vendor = profile  # Link product to the logged-in vendor
+                product.vendor = profile
                 product.save()
+
+                # Handle up to 4 photos from the modal
+                extra_files = request.FILES.getlist('photos')[:4]
+                if extra_files:
+                    if not product.image:
+                        product.image = extra_files[0]
+                        product.save(update_fields=['image'])
+                        extra_files = extra_files[1:]
+                    for f in extra_files[:3]:
+                        ProductImage.objects.create(product=product, image=f)
+
+            if is_ajax:
+                return JsonResponse({'ok': True, 'product_id': product.pk})
             messages.success(request, f"'{product.name}' was successfully added to your catalog!")
             return redirect('vendor_dashboard')
+
+        if is_ajax:
+            return JsonResponse({'ok': False, 'errors': form.errors}, status=400)
     else:
         form = ProductForm()
 
     return render(request, 'accounts/product_form.html', {
         'form': form,
-        'action': 'Add New'
+        'action': 'Add New',
     })
+
 
 @login_required
 def product_update_view(request, pk):
     profile = _get_or_create_user_profile(request.user)
-    
+    is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+
     if profile.role != UserProfile.ROLE_VENDOR:
+        if is_ajax:
+            return JsonResponse({'ok': False, 'errors': {'__all__': ['Only vendors can manage products.']}}, status=403)
         messages.error(request, "Access denied. Only vendors can manage products.")
         return redirect('dashboard')
 
-    # Fetch the product and ensure it belongs to the logged-in vendor
     product = get_object_or_404(Product, pk=pk, vendor=profile)
 
     if request.method == 'POST':
-        # Pass 'instance=product' to update the existing record instead of creating a new one
         form = ProductForm(request.POST, request.FILES, instance=product)
         if form.is_valid():
             with transaction.atomic():
-                form.save()
+                product = form.save()
+
+                # 1. Remove any photos the vendor deleted in the modal
+                remove_ids = request.POST.getlist('remove_photos')
+                if 'cover' in remove_ids and product.image:
+                    product.image.delete(save=False)
+                    product.image = None
+                    product.save(update_fields=['image'])
+                extra_remove_ids = [int(i) for i in remove_ids if str(i).isdecimal()]
+                if extra_remove_ids:
+                    ProductImage.objects.filter(product=product, pk__in=extra_remove_ids).delete()
+
+                # 2. Save newly uploaded photos (capped at 4 total)
+                current_total = (1 if product.image else 0) + product.extra_images.count()
+                room = max(0, 4 - current_total)
+                for f in request.FILES.getlist('photos')[:room]:
+                    if not product.image:
+                        product.image = f
+                        product.save(update_fields=['image'])
+                    else:
+                        ProductImage.objects.create(product=product, image=f)
+
+            if is_ajax:
+                return JsonResponse({'ok': True, 'product_id': product.pk})
             messages.success(request, f"'{product.name}' was successfully updated!")
             return redirect('vendor_dashboard')
+
+        if is_ajax:
+            return JsonResponse({'ok': False, 'errors': form.errors}, status=400)
     else:
-        # Pre-fill the form with the product's current data
         form = ProductForm(instance=product)
 
     return render(request, 'accounts/product_form.html', {
         'form': form,
-        'action': 'Edit'
+        'action': 'Edit',
     })
 
 @login_required
@@ -611,6 +739,16 @@ def community_feed_view(request):
             except ValueError:
                 errors.append('Invalid pinned coordinates.')
 
+        # Optional attached active product (vendors only)
+        raw_product = request.POST.get('product', '').strip()
+        attached_product = None
+        if profile.role == UserProfile.ROLE_VENDOR and raw_product.isdecimal():
+            attached_product = Product.objects.filter(
+                pk=int(raw_product),
+                vendor=profile,
+                is_active=True,
+            ).first()
+
         if errors:
             if is_ajax:
                 return JsonResponse({'ok': False, 'errors': errors}, status=400)
@@ -624,6 +762,7 @@ def community_feed_view(request):
                 post = CommunityPost.objects.create(
                     author=profile,
                     barangay=post_barangay,
+                    product=attached_product,
                     content=content,
                     category=category,
                     price=price,
@@ -657,7 +796,9 @@ def community_feed_view(request):
         user=profile,
     )
     posts = (
-    CommunityPost.objects.select_related('author', 'author__location', 'author__user', 'barangay')
+    CommunityPost.objects.select_related(
+        'author', 'author__location', 'author__user', 'barangay', 'product', 'product__vendor'
+    )
     .prefetch_related('images')
     .annotate(
         boost_count=Count('boosts', distinct=True),
@@ -732,6 +873,11 @@ def community_feed_view(request):
         'today_display': timezone.localdate().strftime('%b %d, %Y'),
         'form': form,
         'posts': posts,
+        'vendor_active_products': (
+            Product.objects.filter(vendor=profile, is_active=True)
+            if profile.role == UserProfile.ROLE_VENDOR
+            else []
+        ),
     })
 
 
@@ -871,7 +1017,9 @@ def community_post_update_view(request, pk):
 
         # Re-fetch annotated post so _post_card.html renders exact boost & unseen counts
         refreshed = (
-            CommunityPost.objects.select_related('author', 'author__location', 'author__user', 'barangay')
+            CommunityPost.objects.select_related(
+        'author', 'author__location', 'author__user', 'barangay', 'product', 'product__vendor'
+    )
             .prefetch_related('images')
             .annotate(
                 boost_count=Count('boosts', distinct=True),
@@ -940,6 +1088,58 @@ def community_post_delete_view(request, pk):
 @login_required
 def chat_inbox_view(request, partner_id=None):
     profile = _get_or_create_user_profile(request.user)
+    is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+
+    # FAST PATH FOR POST (saves message immediately without running inbox list queries!)
+    if request.method == 'POST':
+        if partner_id is None:
+            if is_ajax:
+                return JsonResponse({'ok': False, 'error': 'Please select a recipient.'}, status=400)
+            messages.error(request, "Please select a recipient before sending a message.")
+            return redirect('chat:inbox')
+        if partner_id == profile.pk:
+            if is_ajax:
+                return JsonResponse({'ok': False, 'error': 'You cannot message yourself (BR-07).'}, status=400)
+            messages.error(request, "You cannot send a direct message to yourself (BR-07).")
+            return redirect('chat:inbox')
+
+        active_partner = get_object_or_404(UserProfile.objects.select_related('location'), pk=partner_id)
+        attached_product = None
+        raw_pid = request.POST.get('product_id', '').strip()
+        if raw_pid.isdecimal():
+            attached_product = Product.objects.filter(
+                pk=int(raw_pid),
+                vendor__in=[active_partner, profile],
+            ).first()
+
+        form = MessageForm(request.POST)
+        if form.is_valid():
+            with transaction.atomic():
+                new_msg = form.save(commit=False)
+                new_msg.sender = profile
+                new_msg.receiver = active_partner
+                new_msg.product = attached_product
+                new_msg.save()
+            if is_ajax:
+                return JsonResponse({
+                    'ok': True,
+                    'body': new_msg.body,
+                    'sender_role': profile.role,
+                    'sent_at': timezone.localtime(new_msg.sent_at).strftime('%b %d, %I:%M %p').lstrip('0'),
+                    'product': {
+                        'name': attached_product.name,
+                        'price': f'{attached_product.price:.2f}',
+                        'image_url': attached_product.image.url if attached_product.image else '',
+                    } if attached_product else None,
+                })
+            return redirect('chat:thread', partner_id=active_partner.pk)
+
+        if is_ajax:
+            err = form.errors.get('body', ['Message cannot be empty.'])[0]
+            return JsonResponse({'ok': False, 'error': err}, status=400)
+        messages.error(request, "Please fix the error below before sending.")
+    else:
+        form = MessageForm()
 
     # 1. Build the user's conversation sidebar (most recent message per partner, 1 query)
     all_user_messages = (
@@ -972,7 +1172,7 @@ def chat_inbox_view(request, partner_id=None):
             UserProfile.objects.select_related('location'),
             pk=partner_id,
         )
-    elif conversations:
+    elif conversations and request.GET.get('list') != '1':
         active_partner = conversations[0]['partner']
 
     # If starting a brand-new conversation (e.g., clicked "Message Vendor"), show them at the top
@@ -1002,23 +1202,22 @@ def chat_inbox_view(request, partner_id=None):
         convo['unread'] = count
         convo['unread_text'] = '9+' if count > 9 else (str(count) if count > 0 else '')
 
-    # 3. Handle sending a new message (POST only + PRG redirect)
-    if request.method == 'POST':
-        if active_partner is None:
-            messages.error(request, "Please select a recipient before sending a message.")
-            return redirect('chat:inbox')
-
-        form = MessageForm(request.POST)
-        if form.is_valid():
-            with transaction.atomic():
-                new_msg = form.save(commit=False)
-                new_msg.sender = profile          # BR-06: server-side sender binding
-                new_msg.receiver = active_partner  # BR-06: validated recipient
-                new_msg.save()
-            return redirect('chat:thread', partner_id=active_partner.pk)
-        messages.error(request, "Please fix the error below before sending.")
-    else:
-        form = MessageForm()
+    # <-- NEW (1 of 4): Read optional attached product from ?product= (GET) or product_id (POST)
+    attached_product = None
+    raw_product_id = (
+        request.POST.get('product_id', '').strip()
+        if request.method == 'POST'
+        else request.GET.get('product', '').strip()
+    )
+    if active_partner is not None and raw_product_id.isdecimal():
+        attached_product = (
+            Product.objects.filter(
+                pk=int(raw_product_id),
+                vendor__in=[active_partner, profile],
+            )
+            .select_related('vendor', 'vendor__location')
+            .first()
+        )
 
     # 4. Load private message thread strictly between logged-in user and active_partner
     thread = []
@@ -1028,11 +1227,11 @@ def chat_inbox_view(request, partner_id=None):
                 Q(sender=profile, receiver=active_partner)
                 | Q(sender=active_partner, receiver=profile)
             )
-            .select_related('sender', 'receiver')
+            .select_related('sender', 'receiver', 'product')  # <-- UPDATED (3 of 4): Also fetch msg.product
             .order_by('sent_at', 'message_id')
         )
 
-        # 5. Search users by full name, username, or barangay (always excluding self per BR-07)
+    # 5. Search users by full name, username, or barangay (always excluding self per BR-07)
     search_query = request.GET.get('q', '').strip()
     contacts_qs = (
         UserProfile.objects.exclude(pk=profile.pk)
@@ -1056,6 +1255,7 @@ def chat_inbox_view(request, partner_id=None):
         'form': form,
         'search_query': search_query,
         'search_results': search_results,
+        'attached_product': attached_product,  # <-- NEW (4 of 4): Send product to template for the preview card
     })
 
 @login_required
@@ -1317,4 +1517,60 @@ def vendor_pin_location_view(request):
         'lat': float(approx_lat),
         'lng': float(approx_lng),
         'message': 'Approximate store area saved (exact address is never shown).',
+    })
+
+@login_required
+def product_detail_json_view(request, pk):
+    profile = _get_or_create_user_profile(request.user)
+    product = get_object_or_404(
+        Product.objects.select_related('vendor', 'vendor__location').prefetch_related('extra_images'),
+        pk=pk,
+    )
+    is_owner = product.vendor_id == profile.pk
+    if not is_owner and not product.is_effectively_active:
+        from django.http import Http404
+        raise Http404("Product not found")
+
+    photos = []
+    if product.image:
+        photos.append({'id': 'cover', 'url': product.image.url})
+    for img in product.extra_images.all():
+        photos.append({'id': img.pk, 'url': img.image.url})
+
+    cat_classes = {
+        'FOOD': 'kl-tag kl-tag--orange',
+        'PRODUCE': 'kl-tag kl-tag--yellow',
+        'GROCERY': 'kl-tag kl-tag--red',
+        'SERVICES': 'kl-tag',
+        'OTHER': 'kl-tag kl-tag--note',
+    }
+    user_liked = ProductLike.objects.filter(user=profile, product=product).exists()
+
+    return JsonResponse({
+        'id': product.pk,
+        'name': product.name,
+        'price': f'{product.price:.2f}',
+        'category_code': product.category,
+        'category_label': product.get_category_display(),
+        'category_class': cat_classes.get(product.category, 'kl-tag'),
+        'description': product.description or '',
+        'is_active': product.is_active,
+        'is_effectively_active': product.is_effectively_active,
+        'posted_ago': f'{timesince(product.created_at).split(",")[0]} ago',
+        'photos': photos,
+        'user_liked': user_liked,
+        'like_url': reverse('product_like_toggle', args=[product.pk]),
+        'is_owner': is_owner,
+        'edit_url': reverse('product_update', args=[product.pk]),
+        'delete_url': reverse('product_delete', args=[product.pk]),
+        'vendor': {
+            'id': product.vendor.pk,
+            'name': product.vendor.full_name,
+            'initial': (product.vendor.full_name[:1] or 'K').upper(),
+            'photo': product.vendor.profile_photo.url if product.vendor.profile_photo else '',
+            'barangay': product.vendor.location.barangay_name,
+            'city': product.vendor.location.city,
+            'location_url': reverse('vendors:location', args=[product.vendor.pk]),
+            'chat_url': f"{reverse('chat:thread', args=[product.vendor.pk])}?product={product.pk}",
+        },
     })

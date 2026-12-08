@@ -20,4 +20,5 @@ urlpatterns = [
     path('profile/photo/remove/', views.profile_photo_remove_view, name='profile_photo_remove'),
     path('delete-account/', views.delete_account_view, name='delete_account'),
     path('products/<int:pk>/like/', views.product_like_toggle_view, name='product_like_toggle'),
+    path('products/<int:pk>/detail/', views.product_detail_json_view, name='product_detail_json'),
 ]
