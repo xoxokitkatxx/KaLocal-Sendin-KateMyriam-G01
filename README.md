@@ -1,152 +1,196 @@
 # KaLocal
 
-KaLocal is a web-based local product directory and community platform for barangays in Cebu City. It empowers residents to discover fresh goods, cooked food, home services, and trusted sari-sari stores right in their own neighborhood, while giving local vendors and consumers a shared barangay discussion board.
+KaLocal is a web-based local product directory and community platform for barangays in Cebu City. It empowers residents to discover fresh produce, cooked food, sari-sari groceries, and home services right in their own neighborhood, while giving local vendors a digital storefront, direct messaging, and a shared barangay community board.
 
-## Current State of the Project
+## Project Links & Live Deployment
 
-This repository reflects the latest increment of KaLocal—combining the **Phase 3 Hardening**, the **KaLocal Filipino-Themed UI Refresh**, and the **Community Feed Core Feature (SDD F-05)**:
+- **Live Deployment:** https://kalocal.onrender.com *(Hosted on Render Web Service with Supabase PostgreSQL)*
+- **GitHub Repository:** https://github.com/xoxokitkatxx/KaLocal-Sendin-KateMyriam-G01
+- **Final SDD (PDF):** [docs/KaLocal-Sendin-KateMyriam-G01-SDD.pdf](docs/KaLocal-Sendin-KateMyriam-G01-SDD.pdf)
+- **Project Documentation:** [docs/KaLocal-Sendin-KateMyriam-G01.pdf](docs/KaLocal-Sendin-KateMyriam-G01.pdf) · [PD2](docs/KaLocal-Sendin-KateMyriam-G01-PD2.pdf) · [PD3](docs/KaLocal-Sendin-KateMyriam-G01-PD3.pdf)
 
-- **Community Feed (SDD F-05):** Authenticated Vendors and Consumers can create, read, filter, edit, and delete public requests, inquiries, and barangay market updates backed by the `community_posts` PostgreSQL table (`CommunityPost`). Includes sidebar filters (`All Posts`, `My Barangay`, `Vendors`, Barangay dropdown), server-side validation (`CommunityPostForm` rejecting blank/whitespace and >1,000-character posts), server-side author binding, ownership checks (`404` for non-owners), and POST-only deletion with confirmation.
-- **Product Catalog Management (SDD F-02):** Hardened Vendor CRUD (`Create`, `Read`, `Update`, `Delete`) enforcing `price > 0` (BR-04), `VENDOR`-only access (BR-05), strict ownership checks (`get_object_or_404`), `transaction.atomic()` saves, and optional product images with a banig-striped placeholder fallback.
-- **Interactive Dashboard Search & Filters:** Working text search (`q`), barangay selector (`location`), category filters (`FOOD`, `PRODUCE`, `GROCERY`, `SERVICES`), min/max price range, freshness (`today` / `3days`), active listings toggle, and one-time browser geolocation (`navigator.geolocation.getCurrentPosition`, no background tracking per SDD Section 1.6).
-- **KaLocal Filipino-Themed UI Refresh:** Sticky translucent top navigation bar (`Home`, `Community Feed`, `Chatbox`, `Top Vendors`), two-column sticky sidebar layout (`base_app.html` / `base_public.html`), custom `kl-*` CSS design tokens (`accounts/static/css/kalocal.css`), Google Fonts (`Lobster` and `Nunito`), responsive breakpoints (`900px` and `760px`), and visible keyboard focus states.
-- **Upcoming Feature UI Previews:** Login-required **Chatbox** (`/chat/`, `chat:inbox`) and **Top Vendors** (`/vendors/top/`, `vendors:top`) pages rendered with clearly marked `"Sample data"` badges, slated for PostgreSQL backend integration in the Final Increment (SDD F-04 and F-06).
-- **Security & Access Control:** `@login_required` on protected views, view-level role and ownership checks, `@require_POST` logout and account deletion, CSRF tokens on every POST form, `select_related()` query optimization, custom `404`/`500` error pages, and `.env` secret isolation.
-- **Automated Testing:** **20 passing Django tests** in `accounts/tests.py` (`DashboardTests`, `ProductCatalogHardeningTests`, and `CommunityFeedTests`).
+> **Note on Render Free Tier:** If the application has been idle, the first page load may take 30–50 seconds while Render wakes the web service.
 
-## Core Features
+## Test Accounts (Demo Credentials)
 
-### 1. Community Feed (SDD F-05)
-A shared barangay discussion board stored in PostgreSQL (`community_posts`):
-- **Create:** Vendors and Consumers publish market updates, stock announcements, or product inquiries from the composer card.
-- **Read & Filter:** Browse the live feed filtered by **All Posts**, **My Barangay**, **Vendors**, or any Cebu City barangay.
-- **Update:** Post authors can edit their own posts at `/community/edit/<pk>/`.
-- **Delete:** Post authors can permanently remove their own posts via POST confirmation at `/community/delete/<pk>/`.
+Use these ready-to-test accounts on the deployed site or seeded local database (one per role):
 
-### 2. Product Catalog Management (SDD F-02)
-A localized product directory stored in PostgreSQL (`products`), linked directly to the vendor's assigned barangay:
-- **Create:** Vendors add new product listings with names, prices, categories, descriptions, and optional images.
-- **Read:** Products render on the Vendor's management dashboard and the Consumer's barangay directory with search and filter controls.
-- **Update:** Vendors edit their own existing product listings.
-- **Delete:** Vendors remove products from their catalog through a confirmation step.
-
-## User Roles
-
-1. **Local Vendor / Merchant (`VENDOR`):** Can create, read, update, and delete their own product listings; publish, filter, edit, and delete their own Community Feed posts; manage their profile (with locked role); delete their own account; and preview Chatbox and Top Vendors.
-2. **Consumer (`CONSUMER`):** Can browse and filter active product listings across Cebu City barangays using search, category, price, and freshness filters; publish, filter, edit, and delete their own Community Feed posts; manage their profile (with locked role); delete their own account; and preview Chatbox and Top Vendors.
-
-## Key Application Routes
-
-| Module | URL Path | Route Name | Access |
+| Role | Username | Password | Description |
 | --- | --- | --- | --- |
-| Account Auth | `/accounts/register/`, `/accounts/login/`, `/accounts/logout/` | `register`, `login`, `logout` | Public (`logout` is POST-only) |
-| Profile | `/accounts/profile/`, `/accounts/delete-account/` | `profile`, `delete_account` | Authenticated (`request.user` only) |
-| Dashboards | `/accounts/dashboard/`, `/accounts/dashboard/vendor/`, `/accounts/dashboard/consumer/` | `dashboard`, `vendor_dashboard`, `consumer_dashboard` | Authenticated (role-routed) |
-| Product CRUD | `/accounts/dashboard/vendor/product/add/`, `edit/<pk>/`, `delete/<pk>/` | `product_create`, `product_update`, `product_delete` | `VENDOR` only (owner-checked) |
-| Community Feed CRUD | `/community/`, `/community/edit/<pk>/`, `/community/delete/<pk>/` | `community:feed`, `community:post_update`, `community:post_delete` | Authenticated (edit/delete author-checked) |
-| UI Previews | `/chat/`, `/vendors/top/` | `chat:inbox`, `vendors:top` | Authenticated (sample data placeholders) |
+| **Local Vendor / Merchant (`VENDOR`)** | `lab` | `password123!` | Full vendor catalog management (up to 4 photos), vendor dashboard, store pin, direct messaging, community feed & boosts, and Top Vendors profile. |
+| **Consumer (`CONSUMER`)** | `palit` | `password123!` | Consumer discovery dashboard, search/category/price/freshness/liked filters, interactive Leaflet nearby map & store location modals, direct messaging, community feed, and Top Vendors discovery. |
+
+*(Additional accounts can be created anytime via `/accounts/register/`, including barangay selection through the interactive `"Where should we look?"` picker modal.)*
+
+---
+
+## Implemented Features (SDD F-01 through F-06)
+
+### F-01: User Authentication, Profiles & Landing Page
+- **Public Glassmorphic Landing Page (`/accounts/login/`):** Cached live platform stats, quick category tiles with safe `?next=` redirects, Top 3 active vendors preview, and an interactive FAQ accordion.
+- **Role-Locked Registration (`/accounts/register/`):** Users register with unique email (`BR-01`), select permanent role (`VENDOR` or `CONSUMER`, `BR-02`), and bind to a Cebu City barangay (`BR-03`).
+- **Profile & Theme Management (`/accounts/profile/`):** 400×400 Pillow-processed profile photo upload/removal, contact info & bio editing, vendor `is_active_member` visibility toggle, Light/Dark/System theme switcher, modal Forgot Password flow, POST-only logout, and permanent account deletion.
+
+### F-02: Product Catalog Management (`VENDOR` Role)
+- **Modal & Page CRUD:** Create, read, update, and delete listings via interactive Product Detail & Product Form modals (`_product_detail_modal.html`, `_product_form_modal.html`) as well as dedicated fallback routes.
+- **Up to 4 Photos per Product:** Supports a primary `Product.image` plus gallery `ProductImage` rows (up to 4 photos total) with banig-striped placeholder fallbacks.
+- **Hardened Validation & Access Control:** Enforces `price > 0` (`BR-04`), `VENDOR`-only ownership (`BR-05`), `ProductQuerySet.visible()`, `transaction.atomic()` saves, and `404` isolation against cross-vendor tampering.
+
+### F-03: Location-Based Search, Likes & Interactive Nearby Map
+- **Consumer Filtering:** Full-text query (`q`), barangay selector (`location`), category pills (`FOOD`, `PRODUCE`, `GROCERY`, `SERVICES`, `OTHER`), min/max price range, freshness (`today` / `3days`), active-only toggle, and **Liked Products** filter backed by `ProductLike` (`BR-10`).
+- **Interactive Leaflet + OpenStreetMap Modals:**
+  - **Nearby Vendors (`1–10 km` Haversine radius):** Uses one-time browser geolocation (`navigator.geolocation.getCurrentPosition`, no background tracking) or typed Cebu City barangay coordinates, displaying privacy-offset (100–300 m) vendor pins.
+  - **Store Location Modal:** Shared modal opened from Consumer product detail cards and Top Vendor modals showing approximate `~110 m` vendor pin and distance, plus direct link to the vendor's storefront.
+
+### F-04: Direct Messaging (`Chatbox`)
+- **Real PostgreSQL Chat (`messages`):** Supports private conversations between any two users (`BR-06`, `CHECK sender_id != receiver_id` / `BR-07`).
+- **Product Inquiry Cards & Live Badges:** Attach active products to messages (`Message.product`) with inline **View Product** modal triggers, AJAX fast message sending, role-tinted bubbles, live-polled `9+` unread navigation badges, user search, and mobile 1-pane back navigation (`?list=1`).
+
+### F-05: Community Feed & Post Boosting
+- **Rich Local Posts (`community_posts`):** Publish updates/requests with up to 4 photos (`CommunityPostImage`), optional barangay, category, price, privacy-rounded (`~110 m`, 3 decimal places) coordinates, and an optional attached active vendor product (`CommunityPost.product`) with a consumer **View Product** modal trigger.
+- **Post Boosts (`CommunityPostBoost`):** Users can boost community posts once per post (`BR-11` unique constraint), triggering unseen boost badges (`is_seen`) and boost-first feed ordering, alongside sidebar filters (`All Posts`, `My Barangay`, `Vendors`, Barangay dropdown), edit, and POST-only delete.
+
+### F-06: Top Vendors Activity Report & Storefronts
+- **Activity Rankings (`/vendors/top/`):** Ranks active vendors per barangay or Top 50 across Cebu City using `accounts/selectors.py` aggregations.
+- **Vendor Summary & Public Storefronts:** AJAX Vendor Summary modal showcasing Top 5 active products, stacked Store Location modal, and full storefront pages (`/vendors/<pk>/`) with interactive product detail modals and one-click **Message Vendor**.
+
+### Security, UI & Production Hardening
+- **Production Security (`kalocal_project/settings.py`):** `DEBUG = False` by default in production, `RENDER_EXTERNAL_HOSTNAME` auto-injected into `ALLOWED_HOSTS` & `CSRF_TRUSTED_ORIGINS`, `SECURE_PROXY_SSL_HEADER`, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, WhiteNoise static file compression (`CompressedStaticFilesStorage`), `NoCacheAuthenticatedMiddleware`, and custom `404.html` / `500.html` error templates.
+- **Responsive Filipino-Themed UI:** Bootstrap 5.3 + custom `kl-*` glass design tokens (`kalocal.css`, `landing.css`), animated banig header stripe, Google Fonts (`Lobster` & `Nunito`), Light/Dark/System theme persistence, mobile bottom navigation bar, offcanvas filters, and bottom-sheet modals.
+
+---
+
+## Application Routes
+
+| Module | URL Path | Route Name(s) | Access |
+| --- | --- | --- | --- |
+| Root Redirect | `/` | `dashboard` redirect | Redirects to dashboard/login |
+| Auth & Reset | `/accounts/register/`, `/accounts/login/`, `/accounts/forgot-password/`, `/accounts/logout/` | `register`, `login`, `forgot_password`, `logout` | Public (`logout` is POST-only) |
+| Profile & Account | `/accounts/profile/`, `/accounts/profile/edit/`, `/accounts/profile/photo/`, `/accounts/profile/photo/remove/`, `/accounts/delete-account/` | `profile`, `profile_edit`, `profile_photo_upload`, `profile_photo_remove`, `delete_account` | Authenticated (`request.user` only) |
+| Dashboards | `/accounts/`, `/accounts/dashboard/`, `/accounts/dashboard/vendor/`, `/accounts/dashboard/consumer/` | `home`, `dashboard`, `dashboard_redirect`, `vendor_dashboard`, `consumer_dashboard` | Authenticated (role-routed) |
+| Product Catalog & Likes | `/accounts/dashboard/vendor/product/add/`, `edit/<pk>/`, `delete/<pk>/`, `/accounts/products/<pk>/like/`, `/accounts/products/<pk>/detail/` | `product_create`, `product_update`, `product_delete`, `product_like_toggle`, `product_detail_json` | Authenticated (`add`/`edit`/`delete` are `VENDOR`-owned) |
+| Community Feed | `/community/`, `/community/edit/<pk>/`, `/community/delete/<pk>/`, `/community/boost/<pk>/`, `/community/seen/<pk>/` | `community:feed`, `community:post_update`, `community:post_delete`, `community:post_boost`, `community:post_seen` | Authenticated (edit/delete author-checked) |
+| Direct Messaging | `/chat/`, `/chat/unread-count/`, `/chat/<partner_id>/` | `chat:inbox`, `chat:unread_count`, `chat:thread` | Authenticated (`BR-07` self-message blocked) |
+| Vendors & Maps | `/vendors/top/`, `/vendors/nearby/`, `/vendors/pin-location/`, `/vendors/<pk>/summary/`, `/vendors/<pk>/location/`, `/vendors/<pk>/` | `vendors:top`, `vendors:nearby`, `vendors:pin_location`, `vendors:summary`, `vendors:location`, `vendors:detail` | Authenticated (`pin-location` is `VENDOR` only) |
+| Django Admin | `/admin/` | `admin:index` | Superuser / Staff |
+
+---
+
+## Database Schema Summary (Supabase PostgreSQL)
+
+All domain models reside in `accounts/models.py` alongside Django's built-in `auth_user`:
+
+1. `locations` — Cebu City barangays with unique `barangay_name` (`BR-08`) and reference coordinates.
+2. `user_profiles` — 1:1 with `auth_user`, enforcing unique `email` (`BR-01`), `CHECK role IN ('VENDOR','CONSUMER')` (`BR-02`), mandatory `location_id` (`PROTECT`, `BR-03`), avatar, `is_active_member`, and optional pinned store coordinates.
+3. `product_categories` — Seeded category reference lookup (`category_id`, `category_name`).
+4. `products` — Vendor product listings enforcing `CHECK price > 0` (`BR-04`), `VENDOR` ownership (`BR-05`), `ON DELETE CASCADE` (`BR-09`), category, harvest date, and active status.
+5. `product_images` — Additional product gallery photos (supporting up to 4 photos total per product).
+6. `product_likes` — Consumer favorites with `UNIQUE (user_id, product_id)` (`BR-10`).
+7. `community_posts` — Community feed posts with optional barangay, attached active `product_id`, category, price, and privacy-rounded `~110 m` coordinates (`NUMERIC(6,3)`).
+8. `community_post_images` — Up to 4 attached photos per community post.
+9. `community_post_boosts` — Post boosts with `UNIQUE (user_id, post_id)` (`BR-11`) and `is_seen` notification flag.
+10. `messages` — Direct messages enforcing mandatory `sender_id`/`receiver_id` (`BR-06`), `CHECK (sender_id != receiver_id)` (`BR-07`), `is_read`, and optional attached `product_id`.
+
+---
 
 ## Technology Stack
 
-- **Backend & Frontend:** Full-Stack Django 6.1.3 (Django Templates with `templates/base_public.html`, `templates/base_app.html`, and `templates/includes/`)
-- **Database:** PostgreSQL (Configured via `.env` for Supabase or local PostgreSQL)
-- **Styling & Fonts:** Plain custom CSS (`accounts/static/css/kalocal.css` with `kl-*` design tokens) + Google Fonts (`Lobster` & `Nunito`)
-- **Language:** Python 3.12+
+- **Backend:** Django 6.1.3 (Python 3.12)
+- **Database:** Hosted PostgreSQL on Supabase (`psycopg` 3.3.9 + `psycopg-binary`)
+- **Frontend:** Django Templates (`templates/`), Bootstrap 5.3, jQuery 3.7.1, Leaflet 1.9.4 + OpenStreetMap, custom glassmorphic CSS (`accounts/static/css/`)
+- **Media Processing:** Pillow 13.0.0
+- **Production Serving & Hosting:** Gunicorn 27.0.1 + WhiteNoise 6.12.0 on Render (`main` branch)
 
-## Local Setup Instructions
+---
 
-Follow these steps to run the KaLocal project on your local machine:
+## Production Deployment Steps (Render + Supabase)
 
-### 1. Clone the Repository
+1. **Provision Supabase PostgreSQL:**
+   - Create a PostgreSQL project on Supabase and copy the **Session Pooler** connection credentials (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`).
+   - SSL is enforced automatically in `kalocal_project/settings.py` (`sslmode: 'require'`) whenever `DB_HOST` is non-local.
+2. **Create a Render Web Service (from `main` branch):**
+   - Connect the public GitHub repository and select branch **`main`**.
+   - **Runtime:** Python 3.12
+   - **Build Command:**
+     ```bash
+     pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate
+     ```
+   - **Start Command:**
+     ```bash
+     gunicorn kalocal_project.wsgi:application
+     ```
+3. **Configure Environment Variables on Render** *(never store real secrets in git)*:
+   ```ini
+   DEBUG=False
+   SECRET_KEY=<your-strong-production-secret-key>
+   ALLOWED_HOSTS=kalocal.onrender.com
+   CSRF_TRUSTED_ORIGINS=https://kalocal.onrender.com
+   DB_ENGINE=django.db.backends.postgresql
+   DB_NAME=<your-supabase-db-name>
+   DB_USER=<your-supabase-pooler-user>
+   DB_PASSWORD=<your-supabase-db-password>
+   DB_HOST=<your-supabase-pooler-host>
+   DB_PORT=5432
+   ```
+   *(Render also provides `RENDER_EXTERNAL_HOSTNAME`, which `settings.py` automatically appends to `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS`.)*
+4. **Verify Production Readiness:**
+   - Confirm `/accounts/login/` loads over HTTPS with static styles and images served by WhiteNoise.
+   - Sign in with both test accounts (`lab` and `palit`) and verify dashboards, product modals, nearby map, chatbox, community feed, and Top Vendors.
+   - Visit a nonexistent URL (e.g., `/this-page-does-not-exist/`) to confirm the custom `404.html` error page renders (`DEBUG = False`).
 
+---
+
+## Local Setup & Running Automated Tests
+
+### 1. Clone & Create Virtual Environment
 ```bash
 git clone https://github.com/xoxokitkatxx/KaLocal-Sendin-KateMyriam-G01.git
 cd KaLocal-Sendin-KateMyriam-G01
-```
-
-### 2. Set Up the Virtual Environment
-
-Create and activate an isolated Python environment:
-
-```bash
 python -m venv venv
 
-# Windows:
+# Windows PowerShell:
 .\venv\Scripts\Activate.ps1
-# Mac/Linux:
+# macOS / Linux:
 source venv/bin/activate
 ```
 
-### 3. Install Dependencies
-
-Install all required packages from the `requirements.txt` file:
-
+### 2. Install Dependencies
 ```bash
 pip install -r requirements.txt
 ```
 
-### 4. Configure Environment Variables
-
-This project uses PostgreSQL and requires connection details to run. It defaults to a local PostgreSQL connection but can be easily pointed to a remote host like Supabase.
-
-1. Create a new file in the root folder named `.env`.
-2. Configure your database by providing the following `DB_*` environment variables:
-
+### 3. Configure `.env` (Local)
+Create a `.env` file in the project root *(never commit `.env` to git)*:
 ```ini
-SECRET_KEY=your-django-secret-key
+SECRET_KEY=<your-local-secret-key>
 DEBUG=True
+ALLOWED_HOSTS=127.0.0.1,localhost
 
-# PostgreSQL Connection Variables
-DB_NAME=your_database_name
-DB_USER=your_database_user
-DB_PASSWORD=your_database_password
-DB_HOST=localhost # Or your Supabase host URL
+DB_NAME=<your_database_name>
+DB_USER=<your_database_user>
+DB_PASSWORD=<your_database_password>
+DB_HOST=localhost
 DB_PORT=5432
 ```
 
-*(Note: Never commit your `.env` file to version control).*
-
-### 5. Run Database Migrations
-
-Apply the schema (including `locations`, `user_profiles`, `products`, and `community_posts`) to your PostgreSQL database:
-
+### 4. Migrate, Seed Locations & Data, Collect Static Files, and Run
 ```bash
 python manage.py migrate
-```
-
-### 6. Add Locations and Seed Mock Data
-
-The seeding script requires existing barangays in the database to attach vendors and products to.
-
-1. **Add Barangays:** Start the server, create a superuser (`python manage.py createsuperuser`), and log in to the Django Admin panel to manually create a few `Location` records (e.g., "Apas", "Lahug").
-2. **Seed Data:** Once locations exist, run the seeding script:
-
-```bash
+python manage.py collectstatic --noinput
 python manage.py seed_data
-```
-
-*Note: This command generates mock vendors and products for **existing** locations. If the database has no locations, the script will exit with an error. For the new vendor accounts automatically created by this command, you can log in using the generated username (e.g., `vendor_apas`) and the password `KalocalVendor123!`. This password does not apply to any previously existing user accounts.*
-
-### 7. Run the Development Server
-
-Start the local Django server:
-
-```bash
 python manage.py runserver
 ```
+Open `http://127.0.0.1:8000/`. *(Note: `seed_data` requires `Location` records in the database; see `accounts/management/commands/seed_data.py`.)*
 
-Open your browser and navigate to `http://127.0.0.1:8000/` to access the application.
-
-### 8. Running Automated Tests
-
-To run the Django test suite (20 tests across `DashboardTests`, `ProductCatalogHardeningTests`, and `CommunityFeedTests`):
+### 5. Run the Automated Test Suite (**46 Tests**)
+Tests cover all 7 suites in `accounts/tests.py`:
+`DashboardTests`, `ProductCatalogHardeningTests`, `CommunityFeedTests`, `DirectMessagingTests`, `NoCacheAuthenticatedMiddlewareTests`, `NearbyVendorGeoTests`, and `NearbyVendorsEndpointTests`.
 
 ```bash
 python manage.py test
 ```
 
-*(Note: If you are connected to Supabase's Session Pooler and encounter a database teardown lock, run the tests with `--keepdb` instead:)*
-
+*(If running against Supabase Session Pooler and encountering database teardown locks, pass `--keepdb`:)*
 ```bash
 python manage.py test --keepdb
 ```
