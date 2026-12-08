@@ -101,11 +101,13 @@
   {% if products %}
     <div class="kl-products">
       {% for product in products %}
-        <article class="kl-card kl-product">
+        <article class="kl-card kl-product"
+                data-product-detail-url="{% url 'product_detail_json' product.pk %}"
+                style="cursor:pointer">
           {% if product.image %}
             <img src="{{ product.image.url }}"
-                 alt="{{ product.name }}"
-                 class="kl-product-img" loading="lazy" width="400" height="300">
+                alt="{{ product.name }}"
+                class="kl-product-img" loading="lazy" width="400" height="300">
           {% else %}
             <div class="kl-ph">No Image Available</div>
           {% endif %}
@@ -133,6 +135,13 @@
                 {{ product.description|truncatechars:90 }}
               </p>
             {% endif %}
+        {% if vendor.pk != profile.pk %}
+          <a href="{% url 'chat:thread' vendor.pk %}?product={{ product.pk }}"
+              class="kl-btn kl-btn--block kl-btn--sm"
+              style="margin-top:12px">
+            Message Vendor
+          </a>
+        {% endif %}
           </div>
         </article>
       {% endfor %}
@@ -145,10 +154,13 @@
 </section>
 
 {% include 'vendors/_store_location_modal.html' %}
+{% include 'includes/_product_detail_modal.html' %}
+{% include 'includes/_product_form_modal.html' %}
 {% endblock %}
 
 {% block extra_js %}
   <script src="{% static 'vendor/leaflet/leaflet.js' %}"></script>
   <script src="{% static 'js/store_location_modal.js' %}?v=2"></script>
+  <script src="{% static 'js/product_modals.js' %}"></script>
 {% endblock %}
 

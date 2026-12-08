@@ -221,14 +221,14 @@ a.kl-link{color:var(--blue);font-weight:800;text-underline-offset:2px}
   background:rgba(255,253,243,.94);
   padding:3px 8px;
   border-radius:10px;
-  filter:drop-shadow(0 2px 6px rgba(0,0,0,.35));
+  filter:drop-shadow(0 0 12px rgba(240, 213, 152, 0.799)) drop-shadow(0 0 3px rgba(255,244,214,.85));
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]) .kl-logo img{
     background:rgba(255,253,243,.94);
     padding:3px 8px;
     border-radius:10px;
-    filter:drop-shadow(0 2px 6px rgba(0,0,0,.35));
+    filter:drop-shadow(0 0 12px rgba(240, 213, 152, 0.799)) drop-shadow(0 0 3px rgba(255,244,214,.85));
   }
 }
 
@@ -1415,7 +1415,75 @@ dialog#deleteAccountDialog::backdrop{
 .kl-pd-meta{display:grid;grid-template-columns:90px 1fr;gap:6px 12px;margin:0 0 18px;font-size:14px}
 .kl-pd-meta dt{color:var(--ink-muted);font-weight:700}.kl-pd-meta dd{margin:0;font-weight:800}
 .kl-pd-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:auto}
+.kl-pd-chip{left:10px;right:auto}
+@media (max-width: 699.98px){
+  #productDetailModal .modal-content{overflow-y:auto !important;overflow-x:hidden !important}
+  .kl-pd-info{padding:18px 18px calc(22px + env(safe-area-inset-bottom))}
+}
 @media (min-width: 700px){.kl-pd-grid{grid-template-columns:1.05fr 1fr}}
 
+/* 1. Fixed single-line category tags on product cards only (modal keeps full tag) */
+.kl-product .kl-tag{
+  display:inline-block;
+  max-width:138px;
+  height:26px;
+  line-height:16px;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  vertical-align:middle;
+}
+
+/* 2. Animated banig rainbow stripe on ALL pages (matches landing page) */
+.kl-strip{
+  position:relative;
+  overflow:hidden;
+  height:10px;
+  pointer-events:none;
+  background:repeating-linear-gradient(90deg,#1d3d94 0 54px,#c8232c 54px 108px,#f6c630 108px 162px,#ee8a1f 162px 216px);
+  background-size:216px 100%;
+  animation:kl-banig-drift 16s linear infinite;
+}
+.kl-strip::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.7) 50%,transparent 70%);
+  transform:translateX(-100%);
+  animation:kl-banig-sweep 7s ease-in-out infinite;
+}
+@keyframes kl-banig-drift{from{background-position:0 0}to{background-position:216px 0}}
+@keyframes kl-banig-sweep{0%{transform:translateX(-100%)}55%{transform:translateX(100%)}100%{transform:translateX(100%)}}
+@media (prefers-reduced-motion: reduce){
+  .kl-strip,.kl-strip::after{animation:none !important}
+  .kl-strip::after{display:none}
+}
+
+/* 3. Remove cream box behind logo in dark mode -> use soft PNG-hugging glow instead */
+[data-theme="dark"] .kl-logo img{
+  background:transparent !important;
+  padding:0 !important;
+  border-radius:0 !important;
+  filter:drop-shadow(0 0 12px rgba(240, 213, 152, 0.799)) drop-shadow(0 0 3px rgba(255,244,214,.85));
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]) .kl-logo img{
+    background:transparent !important;
+    padding:0 !important;
+    border-radius:0 !important;
+    filter:drop-shadow(0 0 12px rgba(240, 213, 152, 0.799)) drop-shadow(0 0 3px rgba(255,244,214,.85));
+  }
+}
+
+/* Trap Leaflet's internal z-index (400-1000) inside the map box so it never buries modal buttons */
+.kl-lm-map,.kl-sl-map-wrap{isolation:isolate;z-index:1}
+
+/* Keep the modal close (X) button always above scrolling content & maps */
+.kl-modal-close{
+  z-index:30 !important;
+  background:var(--surface) !important;
+}
+.kl-modal .modal-content::after{z-index:25}
 /* ===== End glass design layer ===== */
 

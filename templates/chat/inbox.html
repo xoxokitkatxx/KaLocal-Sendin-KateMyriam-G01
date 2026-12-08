@@ -1,5 +1,5 @@
 {% extends 'base_app.html' %}
-{% load kalocal_tags %}
+{% load static kalocal_tags %}
 {% block title %}Chatbox | KaLocal{% endblock %}
 {% block body_class %}kl-chat-page{% endblock %}
 {% block app_grid_class %}kl-app--chat{% endblock %}
@@ -119,7 +119,7 @@
       <div id="kl-chat-scroll" class="kl-chat-scroll">
         {% for msg in thread %}
           <div style="display:flex;flex-direction:column;align-items:{% if msg.sender_id == profile.pk %}flex-end{% else %}flex-start{% endif %}">
-            <div class="kl-bubble {% if msg.sender.role == 'VENDOR' %}kl-bubble--vendor{% else %}kl-bubble--consumer{% endif %}{% if msg.sender_id == profile.pk %} kl-bubble--me{% endif %}">{% if msg.product %}<div class="kl-bubble-product">{% if msg.product.image %}<img src="{{ msg.product.image.url }}" alt="{{ msg.product.name }}" loading="lazy">{% else %}<span class="kl-bubble-product-ph">No Img</span>{% endif %}<div class="kl-bubble-product-info"><div class="kl-bubble-product-name">{{ msg.product.name }}</div><div class="kl-bubble-product-price">&#8369;{{ msg.product.price|floatformat:2 }}</div>{% if profile.role == 'VENDOR' and msg.product.vendor_id == profile.pk %}<a href="{% url 'product_update' msg.product.pk %}" class="kl-bubble-product-link">View Product &rarr;</a>{% endif %}</div></div>{% endif %}<span class="kl-bubble-text">{{ msg.body }}</span></div>
+            <div class="kl-bubble {% if msg.sender.role == 'VENDOR' %}kl-bubble--vendor{% else %}kl-bubble--consumer{% endif %}{% if msg.sender_id == profile.pk %} kl-bubble--me{% endif %}">{% if msg.product %}<div class="kl-bubble-product">{% if msg.product.image %}<img src="{{ msg.product.image.url }}" alt="{{ msg.product.name }}" loading="lazy">{% else %}<span class="kl-bubble-product-ph">No Img</span>{% endif %}<div class="kl-bubble-product-info"><div class="kl-bubble-product-name">{{ msg.product.name }}</div><div class="kl-bubble-product-price">&#8369;{{ msg.product.price|floatformat:2 }}</div>{% if profile.role == 'VENDOR' and msg.product.vendor_id == profile.pk %}<button type="button" class="kl-bubble-product-link" data-product-detail-url="{% url 'product_detail_json' msg.product.pk %}">View Product &rarr;</button>{% endif %}</div></div>{% endif %}<span class="kl-bubble-text">{{ msg.body }}</span></div>
             <span class="kl-muted" style="font-size:11px;margin-top:3px;padding:0 6px;font-weight:700">
               {{ msg.sent_at|date:"M d, g:i A" }}
             </span>
@@ -192,4 +192,11 @@
     {% endif %}
   </div>
 </section>
+
+{% include 'includes/_product_detail_modal.html' %}
+{% include 'includes/_product_form_modal.html' %}
+{% endblock %}
+
+{% block extra_js %}
+  <script src="{% static 'js/product_modals.js' %}"></script>
 {% endblock %}
