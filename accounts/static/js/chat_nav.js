@@ -103,4 +103,15 @@
       }
     });
   }
+
+  // 5. Chatbox: remove attached product card preview
+  $('#kl-remove-attach-btn').on('click', function () {
+    $('#kl-attach-product-id').val('');
+    $('#kl-chat-attach').remove();
+    if (window.history && window.history.replaceState) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('product');
+      window.history.replaceState({}, '', url.pathname + url.search);
+    }
+  });
 })(window.jQuery);

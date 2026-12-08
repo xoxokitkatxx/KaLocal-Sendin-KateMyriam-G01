@@ -77,7 +77,7 @@
 
       <form id="kl-filter-form" method="get" action="{% url 'vendor_dashboard' %}" style="margin:0">
         <label for="kl-barangay">Barangay</label>
-        <select id="kl-barangay" name="location" class="kl-input" onchange="this.form.submit()">
+        <select id="kl-barangay" name="location" class="kl-input" data-kl-searchable-brgy onchange="this.form.submit()">
           <option value="{{ profile.location.pk }}" selected>
             {{ profile.location.barangay_name }}, {{ profile.location.city }}
           </option>
@@ -93,14 +93,14 @@
               id="kl-sidebar-pin-btn"
               data-kl-location="pin"
               class="kl-btn kl-btn--block kl-btn--sm">
-        {% if profile.pinned_lat %}Store Area Pinned{% else %}Pin My Store Area{% endif %}
+        {% if profile.pinned_lat %}Pin Store Area{% else %}Pin My Store Area{% endif %}
       </button>
 
       <button type="button"
               id="kl-live-loc-btn"
               data-kl-location="live"
               class="kl-btn kl-btn--yellow kl-btn--block kl-btn--sm">
-        Use My Live Location
+        Use My Location
       </button>
 
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">

@@ -201,7 +201,10 @@ def register_view(request):
     else:
         form = KaLocalRegistrationForm()
 
-    return render(request, 'accounts/register.html', {'form': form})
+    return render(request, 'accounts/register.html', {
+    'form': form,
+    'barangays': Location.objects.all(),
+})
 
 
 def login_view(request):
@@ -377,6 +380,7 @@ def profile_view(request):
     return render(request, 'accounts/profile.html', {
         'profile': profile,
         'form': form,
+        'barangays': Location.objects.all(),
     })
 
 ALLOWED_AVATAR_TYPES = {'image/jpeg', 'image/png', 'image/webp'}
@@ -1002,6 +1006,23 @@ def chat_inbox_view(request, partner_id=None):
         convo['unread'] = count
         convo['unread_text'] = '9+' if count > 9 else (str(count) if count > 0 else '')
 
+    # <-- NEW (1 of 4): Read optional attached product from ?product= (GET) or product_id (POST)
+    attached_product = None
+    raw_product_id = (
+        request.POST.get('product_id', '').strip()
+        if request.method == 'POST'
+        else request.GET.get('product', '').strip()
+    )
+    if active_partner is not None and raw_product_id.isdecimal():
+        attached_product = (
+            Product.objects.filter(
+                pk=int(raw_product_id),
+                vendor__in=[active_partner, profile],
+            )
+            .select_related('vendor', 'vendor__location')
+            .first()
+        )
+
     # 3. Handle sending a new message (POST only + PRG redirect)
     if request.method == 'POST':
         if active_partner is None:
@@ -1014,6 +1035,7 @@ def chat_inbox_view(request, partner_id=None):
                 new_msg = form.save(commit=False)
                 new_msg.sender = profile          # BR-06: server-side sender binding
                 new_msg.receiver = active_partner  # BR-06: validated recipient
+                new_msg.product = attached_product  # <-- NEW (2 of 4): Save attached product (None if user clicked ×)
                 new_msg.save()
             return redirect('chat:thread', partner_id=active_partner.pk)
         messages.error(request, "Please fix the error below before sending.")
@@ -1028,11 +1050,11 @@ def chat_inbox_view(request, partner_id=None):
                 Q(sender=profile, receiver=active_partner)
                 | Q(sender=active_partner, receiver=profile)
             )
-            .select_related('sender', 'receiver')
+            .select_related('sender', 'receiver', 'product')  # <-- UPDATED (3 of 4): Also fetch msg.product
             .order_by('sent_at', 'message_id')
         )
 
-        # 5. Search users by full name, username, or barangay (always excluding self per BR-07)
+    # 5. Search users by full name, username, or barangay (always excluding self per BR-07)
     search_query = request.GET.get('q', '').strip()
     contacts_qs = (
         UserProfile.objects.exclude(pk=profile.pk)
@@ -1056,6 +1078,7 @@ def chat_inbox_view(request, partner_id=None):
         'form': form,
         'search_query': search_query,
         'search_results': search_results,
+        'attached_product': attached_product,  # <-- NEW (4 of 4): Send product to template for the preview card
     })
 
 @login_required

@@ -73,7 +73,7 @@
         <input type="hidden" name="show" value="{{ active_show }}">
 
         <label for="feed-barangay">Barangay</label>
-        <select id="feed-barangay" name="location" class="kl-input">
+        <select id="feed-barangay" name="location" class="kl-input" data-kl-searchable-brgy>
           <option value="all"{% if not selected_location %} selected{% endif %}>All Cebu City barangays</option>
           {% for brgy in barangays %}
             <option value="{{ brgy.pk }}"{% if selected_location and selected_location.pk == brgy.pk %} selected{% endif %}>

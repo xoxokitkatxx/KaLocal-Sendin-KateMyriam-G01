@@ -84,7 +84,7 @@
     <div class="kl-side-section">
       <h3>Location</h3>
       <label for="kl-barangay">Barangay</label>
-      <select id="kl-barangay" name="location" class="kl-input" onchange="this.form.submit()">
+      <select id="kl-barangay" name="location" class="kl-input" data-kl-searchable-brgy onchange="this.form.submit()">
         <option value="{{ profile.location.pk }}"{% if selected_location and selected_location.pk == profile.location.pk %} selected{% endif %}>
           {{ profile.location.barangay_name }}, {{ profile.location.city }}
         </option>
@@ -98,13 +98,13 @@
             </option>
           {% endif %}
         {% endfor %}
-      </select>
+      </>
       <button type="button"
               id="kl-live-loc-btn"
               data-kl-location="live"
               class="kl-btn kl-btn--yellow kl-btn--block kl-btn--sm"
               style="margin-top:8px">
-        Use My Live Location
+        Use My Location
       </button>
 
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">

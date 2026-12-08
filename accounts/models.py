@@ -232,6 +232,13 @@ class Message(models.Model):
         db_column='receiver_id',
         related_name='received_messages',
     )  # BR-06
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='chat_messages',
+    )
     body = models.TextField()
     sent_at = models.DateTimeField(auto_now_add=True)
     is_read = models.BooleanField(default=False)

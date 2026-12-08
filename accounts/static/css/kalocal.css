@@ -1220,4 +1220,101 @@ a.kl-btn[href*="/chat/"]:not(.kl-btn--red):not(.kl-btn--blue):not(.kl-btn--yello
   .kl-btn:hover{transform:none}
   .kl-fav-btn.is-liked svg{animation:none}
 }
+
+/* Clickable location picker input (looks active, not greyed-out readonly) */
+.kl-picker-field[readonly]{
+  background:color-mix(in srgb,var(--surface) 78%,transparent);
+  color:var(--ink);
+  cursor:pointer;
+}
+.kl-picker-field[readonly]:hover{border-color:var(--blue-text)}
+
+/* Chat scroll area subtle tinted glass backdrop */
+.kl-chat-scroll{
+  background:linear-gradient(180deg,
+    color-mix(in srgb,var(--bg) 42%,transparent),
+    color-mix(in srgb,var(--surface) 30%,transparent));
+}
+
+/* Role-tinted chat bubbles: RED for Consumer, BLUE for Vendor */
+/* Received bubbles (high-contrast tinted glass) */
+.kl-bubble{
+  font-weight:600;
+  box-shadow:inset 0 1px 0 var(--hi),0 4px 14px -6px rgba(11,42,111,.25);
+}
+.kl-bubble--consumer:not(.kl-bubble--me){
+  background:rgba(200,32,43,.11);
+  border:1.5px solid rgba(200,32,43,.42);
+  color:#4A0D12;
+}
+.kl-bubble--vendor:not(.kl-bubble--me){
+  background:rgba(30,63,154,.11);
+  border:1.5px solid rgba(30,63,154,.42);
+  color:#0B1F4D;
+}
+[data-theme="dark"] .kl-bubble--consumer:not(.kl-bubble--me){
+  background:rgba(229,84,94,.22);
+  border-color:rgba(229,84,94,.55);
+  color:#fff0f1;
+}
+[data-theme="dark"] .kl-bubble--vendor:not(.kl-bubble--me){
+  background:rgba(111,143,238,.22);
+  border-color:rgba(111,143,238,.55);
+  color:#eef3ff;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]) .kl-bubble--consumer:not(.kl-bubble--me){
+    background:rgba(229,84,94,.22);border-color:rgba(229,84,94,.55);color:#fff0f1;
+  }
+  :root:not([data-theme="light"]) .kl-bubble--vendor:not(.kl-bubble--me){
+    background:rgba(111,143,238,.22);border-color:rgba(111,143,238,.55);color:#eef3ff;
+  }
+}
+
+/* Sent bubbles (solid glossy gradient: RED for Consumer, BLUE for Vendor) */
+.kl-bubble--me.kl-bubble--consumer{
+  background:linear-gradient(135deg,var(--btn-red-1),var(--btn-red-2));
+  border:1.5px solid rgba(255,255,255,.30);
+  color:#fff;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 8px 18px -8px rgba(200,32,43,.55);
+}
+.kl-bubble--me.kl-bubble--vendor{
+  background:linear-gradient(135deg,var(--btn-blue-1),var(--btn-blue-2));
+  border:1.5px solid rgba(255,255,255,.30);
+  color:#fff;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 8px 18px -8px var(--glow);
+}
+
+/* Attached product card preview above chat composer */
+.kl-chat-attach{
+  display:flex;align-items:center;gap:12px;
+  padding:10px 12px;margin-bottom:10px;
+  background:var(--g2);
+  border:2px dashed var(--blue-text);
+  border-radius:var(--r-md);
+  box-shadow:inset 0 1px 0 var(--hi);
+}
+.kl-chat-attach-img{
+  width:52px;height:52px;object-fit:cover;border-radius:10px;
+  border:1px solid var(--edge);flex:none;
+}
+
+/* Compact product card rendered inside a sent/received chat bubble */
+.kl-bubble-product{
+  display:flex;align-items:center;gap:10px;
+  padding:8px 10px;margin-bottom:8px;
+  border-radius:12px;
+  background:rgba(255,255,255,.22);
+  border:1px solid rgba(255,255,255,.32);
+}
+.kl-bubble:not(.kl-bubble--me) .kl-bubble-product{
+  background:var(--g);
+  border-color:var(--edge);
+}
+.kl-bubble-product img,.kl-bubble-product-ph{
+  width:42px;height:42px;border-radius:8px;object-fit:cover;flex:none;
+  display:flex;align-items:center;justify-content:center;
+  font-size:10px;font-weight:800;background:var(--surface-2);color:var(--ink-muted);
+}
 /* ===== End glass design layer ===== */
+
