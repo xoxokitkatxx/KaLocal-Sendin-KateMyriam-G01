@@ -1,4 +1,5 @@
 import os
+import sys
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -122,14 +123,51 @@ USE_TZ = True
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
-STORAGES = {
-    'default': {
+USE_SUPABASE_STORAGE = bool(os.getenv('SUPABASE_S3_ACCESS_KEY_ID'))
+
+if USE_SUPABASE_STORAGE:
+    DEFAULT_STORAGE_CONFIG = {
+        'BACKEND': 'storages.backends.s3.S3Storage',
+        'OPTIONS': {
+            'access_key': os.getenv('SUPABASE_S3_ACCESS_KEY_ID'),
+            'secret_key': os.getenv('SUPABASE_S3_SECRET_ACCESS_KEY'),
+            'bucket_name': os.getenv('SUPABASE_STORAGE_BUCKET', 'media'),
+            'endpoint_url': os.getenv('SUPABASE_S3_ENDPOINT_URL'),
+            'region_name': os.getenv('SUPABASE_S3_REGION', 'ap-southeast-1'),
+            'addressing_style': 'path',
+            'querystring_auth': False,
+            'file_overwrite': False,
+            'custom_domain': (
+                os.getenv('SUPABASE_PUBLIC_URL', '')
+                .replace('https://', '')
+                .replace('http://', '')
+                .rstrip('/')
+            ) or None,
+        },
+    }
+else:
+    DEFAULT_STORAGE_CONFIG = {
         'BACKEND': 'django.core.files.storage.FileSystemStorage',
-    },
+    }
+
+RUNNING_TESTS = 'test' in sys.argv
+
+STORAGES = {
+    'default': (
+        {'BACKEND': 'django.core.files.storage.FileSystemStorage'}
+        if RUNNING_TESTS
+        else DEFAULT_STORAGE_CONFIG
+    ),
     'staticfiles': {
-        'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage',
+        'BACKEND': (
+            'django.contrib.staticfiles.storage.StaticFilesStorage'
+            if RUNNING_TESTS
+            else 'kalocal_project.storage.ForgivingCompressedManifestStaticFilesStorage'
+        ),
     },
 }
+
+WHITENOISE_MANIFEST_STRICT = False
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
