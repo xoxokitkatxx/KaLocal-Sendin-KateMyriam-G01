@@ -1316,5 +1316,39 @@ a.kl-btn[href*="/chat/"]:not(.kl-btn--red):not(.kl-btn--blue):not(.kl-btn--yello
   display:flex;align-items:center;justify-content:center;
   font-size:10px;font-weight:800;background:var(--surface-2);color:var(--ink-muted);
 }
+
+/* Unified frosted glass polish for ALL Bootstrap modals & native <dialog> */
+.kl-modal .modal-content,
+dialog#deleteAccountDialog .kl-card{
+  position:relative;
+  overflow:hidden;
+  background:var(--surface);
+  background:color-mix(in srgb,var(--surface) 94%,transparent);
+  -webkit-backdrop-filter:blur(24px) saturate(1.6);
+  backdrop-filter:blur(24px) saturate(1.6);
+  border:1.5px solid var(--edge);
+  border-radius:26px;
+  box-shadow:inset 0 1px 0 var(--hi),0 28px 70px -18px rgba(8,12,30,.55);
+}
+.kl-modal .modal-content::after{
+  content:"";position:absolute;top:0;left:0;right:0;height:6px;pointer-events:none;
+  background:repeating-linear-gradient(90deg,#1d3d94 0 36px,#c8232c 36px 72px,#f6c630 72px 108px,#ee8a1f 108px 144px);
+}
+dialog#deleteAccountDialog::backdrop{
+  background:rgba(8,12,30,.55);
+  -webkit-backdrop-filter:blur(4px);
+  backdrop-filter:blur(4px);
+}
+.kl-modal-close{
+  background:var(--g);
+  border:1.5px solid var(--edge);
+  box-shadow:inset 0 1px 0 var(--hi),0 4px 10px -4px rgba(11,42,111,.25);
+}
+@media (prefers-reduced-transparency: reduce){
+  .kl-modal .modal-content,dialog#deleteAccountDialog .kl-card{
+    background:var(--surface);-webkit-backdrop-filter:none !important;backdrop-filter:none !important;
+  }
+}
+
 /* ===== End glass design layer ===== */
 
